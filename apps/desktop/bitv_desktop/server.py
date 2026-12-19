@@ -8,10 +8,11 @@ from fastapi.staticfiles import StaticFiles
 from pydantic import BaseModel, Field
 
 from .envfile import public_settings, save_sources, save_values
-from .paths import BRAND_DIR, SESSION_PATH, STATIC_DIR
+from .paths import BRAND_DIR, SESSION_PATH, STATIC_DIR, WEB_PORT, tv_apk_path
 from .processes import PROCESSES
-from .runtime import tool_status
+from .runtime import http_ok, port_open, tool_status
 from .telegram_auth import AUTH
+from .tvinfo import open_url, reveal_path, tv_payload
 
 app = FastAPI(title="BiTV Desktop")
 app.mount("/static", StaticFiles(directory=STATIC_DIR), name="static")
@@ -67,7 +68,55 @@ async def status() -> dict[str, Any]:
             "api": "http://127.0.0.1:8090",
             "control": "http://127.0.0.1:18765",
         },
+        "tv": tv_payload(),
     }
+
+
+@app.get("/api/tv")
+async def tv_info() -> dict[str, Any]:
+    return tv_payload()
+
+
+@app.get("/api/tv/apk")
+async def tv_apk() -> FileResponse:
+    apk = tv_apk_path()
+    if apk is None:
+        raise HTTPException(status_code=404, detail="קובץ ההתקנה לטלוויזיה עדיין לא נבנה")
+    return FileResponse(
+        apk,
+        media_type="application/vnd.android.package-archive",
+        filename="BiTV-TV.apk",
+    )
+
+
+@app.post("/api/tv/reveal")
+async def reveal_tv_apk() -> dict[str, Any]:
+    apk = tv_apk_path()
+    if apk is None:
+        raise HTTPException(status_code=404, detail="קובץ ההתקנה לטלוויזיה עדיין לא נבנה")
+    reveal_path(apk)
+    return {"ok": True, "apk_path": str(apk)}
+
+
+@app.post("/api/open-web")
+async def open_web() -> dict[str, Any]:
+    try:
+        if not http_ok("http://127.0.0.1:3000"):
+            settings = public_settings()
+            if not settings["ready"]:
+                raise RuntimeError("חסרים מפתחות או מקורות טלגרם")
+            if not SESSION_PATH.exists():
+                raise RuntimeError("צריך להתחבר לטלגרם לפני פתיחת האתר")
+            await AUTH.disconnect()
+            PROCESSES.start_all()
+        if not http_ok("http://127.0.0.1:3000", timeout=3):
+            raise RuntimeError("האתר עדיין לא עלה. נסה שוב בעוד כמה שניות.")
+        open_url("http://127.0.0.1:3000")
+    except HTTPException:
+        raise
+    except Exception as exc:  # noqa: BLE001
+        raise HTTPException(status_code=400, detail=str(exc)) from exc
+    return {"ok": True, "url": "http://127.0.0.1:3000"}
 
 
 @app.get("/api/settings")

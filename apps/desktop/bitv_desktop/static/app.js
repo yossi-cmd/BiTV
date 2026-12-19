@@ -3,6 +3,7 @@ const titles = {
   keys: ["מפתחות", "הזנה מקומית של כל המפתחות"],
   telegram: ["טלגרם", "התחברות לחשבון בלי טרמינל"],
   sources: ["קבוצות וערוצים", "בחירה מתוך החשבון המחובר"],
+  tv: ["טלוויזיה", "התקנת BiTV על Google TV"],
   logs: ["לוגים", "פלט ההפעלה של השרת והאתר"],
 };
 
@@ -42,6 +43,7 @@ function setView(name) {
   $("page-title").textContent = titles[name][0];
   $("page-subtitle").textContent = titles[name][1];
   if (name === "logs") refreshLogs();
+  if (name === "tv") renderTv(state.status && state.status.tv);
 }
 
 function processLabel(info) {
@@ -79,6 +81,9 @@ function renderStatus(payload) {
       "יש תהליכים שכבר רצים. אפשר להשאיר אותם פעילים. טעינת קבוצות או התחברות מחדש תעצור את ה-API ואז אפשר להפעיל הכל שוב."
     );
   }
+
+  renderTv(payload.tv);
+  $("setup-btn").classList.toggle("hidden", Boolean(payload.tools.bundled));
 
   const tools = payload.tools;
   $("tools-list").innerHTML = [
@@ -155,7 +160,49 @@ $("refresh-btn").addEventListener("click", () => {
     refreshLogs().catch(() => {});
   }
 });
-$("open-web-btn").addEventListener("click", () => window.open("http://127.0.0.1:3000", "_blank"));
+$("open-web-btn").addEventListener("click", (event) =>
+  withBusy(event.currentTarget, async () => {
+    showMessage("top-message", "פותח את האתר...");
+    await api("/api/open-web", { method: "POST" });
+    showMessage("top-message", "האתר נפתח בדפדפן.");
+  }).catch((err) => showMessage("top-message", err.message, false))
+);
+
+function formatSize(bytes) {
+  if (!bytes) return "";
+  return `${(bytes / (1024 * 1024)).toFixed(1)} MB`;
+}
+
+function renderTv(tv) {
+  if (!tv) return;
+  $("tv-apk-path").textContent = tv.apk_exists ? tv.apk_path : "הקובץ עדיין לא נמצא";
+  $("tv-apk-detail").textContent = tv.apk_exists
+    ? `שם הקובץ לטלוויזיה: ${tv.apk_name}${tv.apk_size ? ` · ${formatSize(tv.apk_size)}` : ""}. זה הקובץ שצריך להתקין.`
+    : "צריך קודם לבנות או להעתיק את קובץ ההתקנה של הטלוויזיה.";
+  $("tv-download-url").textContent = tv.download_url || "";
+  $("tv-api-url").textContent = tv.api_url || "";
+}
+
+document.querySelectorAll("[data-copy]").forEach((button) => {
+  button.addEventListener("click", async () => {
+    const value = $(button.dataset.copy).textContent.trim();
+    try {
+      await navigator.clipboard.writeText(value);
+      showMessage("tv-message", "הכתובת הועתקה.");
+    } catch {
+      showMessage("tv-message", value);
+    }
+  });
+});
+
+$("reveal-apk-btn").addEventListener("click", async () => {
+  try {
+    await api("/api/tv/reveal", { method: "POST" });
+    showMessage("tv-message", "תיקיית הקובץ נפתחה במחשב.");
+  } catch (err) {
+    showMessage("tv-message", err.message, false);
+  }
+});
 
 $("start-all-btn").addEventListener("click", (event) =>
   withBusy(event.currentTarget, async () => {

@@ -9,8 +9,8 @@ from collections import deque
 from datetime import datetime, timezone
 from pathlib import Path
 
-from .paths import API_DIR, API_PORT, LOG_DIR, WEB_DIR, WEB_PORT, find_npm, is_windows
-from .runtime import ensure_venv, ensure_web_deps, merged_env, port_open
+from .paths import API_DIR, API_PORT, LOG_DIR, WEB_DIR, WEB_PORT, find_node, find_npm, is_windows
+from .runtime import api_python, ensure_web_build, ensure_web_deps, http_ok, merged_env, port_open, web_is_built
 
 
 class ManagedProcess:
@@ -74,7 +74,7 @@ class ProcessManager:
         with self._lock:
             if self.api.running() or port_open(API_PORT):
                 return self.status()
-            python_path = ensure_venv(API_DIR / ".venv", API_DIR / "requirements.txt")
+            python_path = api_python()
             self.api.append("Starting API on port 8090")
             self.api.process = self._popen(
                 [
@@ -96,20 +96,51 @@ class ProcessManager:
 
     def start_web(self) -> dict[str, object]:
         with self._lock:
-            if self.web.running() or port_open(WEB_PORT):
+            if self.web.running() and http_ok(f"http://127.0.0.1:{WEB_PORT}"):
                 return self.status()
+            if port_open(WEB_PORT) and http_ok(f"http://127.0.0.1:{WEB_PORT}"):
+                return self.status()
+            if port_open(WEB_PORT):
+                self.web.append("Web port is open but the site is not responding. Restarting.")
+                self._stop(self.web, WEB_PORT)
             ensure_web_deps()
-            npm = find_npm()
-            if not npm:
-                raise RuntimeError("npm is missing")
-            self.web.append("Starting Web on port 3000")
-            self.web.process = self._popen(
-                [npm, "run", "dev", "--", "--hostname", "0.0.0.0", "--port", str(WEB_PORT)],
-                WEB_DIR,
-            )
+            node = find_node()
+            next_bin = WEB_DIR / "node_modules" / "next" / "dist" / "bin" / "next"
+            if web_is_built() and node and next_bin.exists():
+                self.web.append("Starting Web on port 3000")
+                command = [
+                    node,
+                    str(next_bin),
+                    "start",
+                    "--hostname",
+                    "0.0.0.0",
+                    "--port",
+                    str(WEB_PORT),
+                ]
+            else:
+                ensure_web_build()
+                if web_is_built() and node and next_bin.exists():
+                    self.web.append("Starting Web on port 3000")
+                    command = [
+                        node,
+                        str(next_bin),
+                        "start",
+                        "--hostname",
+                        "0.0.0.0",
+                        "--port",
+                        str(WEB_PORT),
+                    ]
+                else:
+                    npm = find_npm()
+                    if not npm:
+                        raise RuntimeError("npm is missing")
+                    self.web.append("Starting Web on port 3000")
+                    command = [npm, "run", "dev", "--", "--hostname", "0.0.0.0", "--port", str(WEB_PORT)]
+            self.web.process = self._popen(command, WEB_DIR)
             self.web.started_at = datetime.now(timezone.utc).isoformat()
             threading.Thread(target=self._pump, args=(self.web,), daemon=True).start()
-        self._wait_for_port(WEB_PORT, timeout=60)
+        self._wait_for_port(WEB_PORT, timeout=90)
+        self._wait_for_http(f"http://127.0.0.1:{WEB_PORT}", timeout=30)
         return self.status()
 
     def start_all(self) -> dict[str, object]:
@@ -196,6 +227,13 @@ class ProcessManager:
         deadline = time.time() + timeout
         while time.time() < deadline:
             if port_open(port):
+                return
+            time.sleep(0.3)
+
+    def _wait_for_http(self, url: str, timeout: float) -> None:
+        deadline = time.time() + timeout
+        while time.time() < deadline:
+            if http_ok(url):
                 return
             time.sleep(0.3)
 

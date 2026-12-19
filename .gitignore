@@ -22,6 +22,11 @@ apps/web/tsconfig.tsbuildinfo
 apps/desktop/.venv/
 apps/desktop/dist/
 apps/desktop/build/
+runtime/
+dist/
+dist-release/
+packaging/cache/
+releases/*.apk
 apps/google-tv/.gradle/
 apps/google-tv/app/build/
 apps/google-tv/local.properties

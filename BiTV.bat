@@ -1,26 +1,21 @@
 @echo off
 setlocal
 cd /d "%~dp0"
+set "BITV_ROOT=%~dp0"
 
-where py >nul 2>nul
-if %ERRORLEVEL%==0 (
-  set "PY=py -3.12"
-) else (
-  where python >nul 2>nul
-  if errorlevel 1 (
-    echo Python 3.12 is required.
-    pause
-    exit /b 1
-  )
-  set "PY=python"
+if exist "%~dp0runtime\python\python.exe" (
+  set "PATH=%~dp0runtime\python;%~dp0runtime\python\Scripts;%~dp0runtime\node;%PATH%"
+  cd /d "%~dp0apps\desktop"
+  "%~dp0runtime\python\python.exe" -m bitv_desktop
+  if errorlevel 1 pause
+  exit /b
 )
 
-if not exist "apps\desktop\.venv\Scripts\python.exe" (
-  %PY% -m venv "apps\desktop\.venv"
+if exist "%~dp0dist\BiTV-Windows\BiTV.bat" (
+  call "%~dp0dist\BiTV-Windows\BiTV.bat"
+  exit /b
 )
 
-"apps\desktop\.venv\Scripts\python.exe" -m pip install -q -r "apps\desktop\requirements.txt"
-cd /d "%~dp0apps\desktop"
-set "PYTHONPATH=%~dp0apps\desktop"
-"%~dp0apps\desktop\.venv\Scripts\python.exe" -m bitv_desktop
-if errorlevel 1 pause
+echo Open dist\BiTV-Windows\BiTV.bat
+echo The portable Windows build does not need Python or Node installed.
+pause

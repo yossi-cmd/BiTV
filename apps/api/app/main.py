@@ -39,6 +39,14 @@ telegram = TelegramService(settings)
 matcher = FileMatcher(settings, conn)
 subtitles = SubtitleService(settings)
 TV_APK_DIR = ROOT / "apps" / "google-tv" / "app" / "build" / "outputs" / "apk" / "debug"
+TV_APK_RELEASE = ROOT / "releases" / "BiTV-TV.apk"
+
+
+def _tv_apk_file():
+    if TV_APK_RELEASE.exists():
+        return TV_APK_RELEASE
+    built = TV_APK_DIR / "app-debug.apk"
+    return built if built.exists() else None
 
 
 @asynccontextmanager
@@ -80,10 +88,18 @@ async def health() -> dict[str, Any]:
 
 
 def _tv_release() -> dict[str, Any] | None:
-    apk = TV_APK_DIR / "app-debug.apk"
+    apk = _tv_apk_file()
     metadata = TV_APK_DIR / "output-metadata.json"
-    if not apk.exists() or not metadata.exists():
+    if apk is None:
         return None
+    if not metadata.exists():
+        return {
+            "available": True,
+            "version_code": 1,
+            "version_name": "1.0",
+            "size": apk.stat().st_size,
+            "apk_path": "/api/app/tv.apk",
+        }
     try:
         payload = json.loads(metadata.read_text(encoding="utf-8"))
         element = (payload.get("elements") or [{}])[0]
@@ -109,8 +125,8 @@ async def tv_app_info() -> dict[str, Any]:
 
 @app.get("/api/app/tv.apk")
 async def tv_app_apk() -> FileResponse:
-    apk = TV_APK_DIR / "app-debug.apk"
-    if not apk.exists():
+    apk = _tv_apk_file()
+    if apk is None:
         raise HTTPException(status_code=404, detail="TV APK is not built yet")
     return FileResponse(
         apk,

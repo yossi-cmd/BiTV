@@ -18,6 +18,7 @@
           <button class="nav-btn" data-view="keys">מפתחות</button>
           <button class="nav-btn" data-view="telegram">טלגרם</button>
           <button class="nav-btn" data-view="sources">קבוצות וערוצים</button>
+          <button class="nav-btn" data-view="tv">טלוויזיה</button>
           <button class="nav-btn" data-view="logs">לוגים</button>
         </nav>
         <p class="sidebar-note">המפתחות נשמרים רק במחשב הזה.</p>
@@ -34,6 +35,7 @@
             <button class="btn primary" id="open-web-btn">פתח את BiTV</button>
           </div>
         </header>
+        <p class="hint" id="top-message"></p>
 
         <section id="view-home" class="view">
           <div class="cards">
@@ -65,7 +67,7 @@
             <div class="row">
               <button class="btn primary" id="start-all-btn">הפעל הכל</button>
               <button class="btn secondary" id="stop-all-btn">עצור הכל</button>
-              <button class="btn secondary" id="setup-btn">התקן תלויות</button>
+              <button class="btn secondary hidden" id="setup-btn">התקן תלויות</button>
             </div>
             <p class="hint" id="home-message"></p>
           </div>
@@ -143,6 +145,50 @@
               <button class="btn primary" id="save-sources-btn">שמור בחירה</button>
             </div>
             <p class="hint" id="sources-message"></p>
+          </div>
+        </section>
+
+        <section id="view-tv" class="view hidden">
+          <div class="panel">
+            <h2>התקנה ב-Google TV</h2>
+            <p>המחשב נשאר השרת. הטלוויזיה רק מתחברת אליו ברשת הביתית. הקובץ שצריך להתקין נקרא BiTV-TV.apk.</p>
+            <ol class="steps">
+              <li>ודא שהמחשב והטלוויזיה מחוברים לאותה רשת Wi-Fi.</li>
+              <li>השאר את BiTV פתוח במחשב. בלי זה הטלוויזיה לא תוכל להתקין או לצפות.</li>
+              <li>בטלוויזיה פתח את חנות האפליקציות והתקן Downloader, או פתח דפדפן אם יש כזה.</li>
+              <li>ב-Downloader או בדפדפן היכנס לכתובת ההורדה שמופיעה למטה. הקובץ שיורד הוא BiTV-TV.apk.</li>
+              <li>אם הטלוויזיה מבקשת, אפשר התקנה ממקור לא ידוע עבור Downloader או הדפדפן.</li>
+              <li>אשר את ההתקנה. אחריה תופיע האפליקציה BiTV ברשימת האפליקציות בטלוויזיה.</li>
+              <li>פתח את BiTV בטלוויזיה, והזן את כתובת השרת שמופיעה כאן. אל תזין את כתובת ההורדה במקום כתובת השרת.</li>
+              <li>אם אין רשת נוחה: העתק את הקובץ BiTV-TV.apk מהמחשב לדיסק און קי, חבר לטלוויזיה, ופתח את הקובץ משם.</li>
+              <li>אחרי החיבור: חצים בשלט מזיזים, OK בוחר, Back חוזר.</li>
+            </ol>
+          </div>
+
+          <div class="panel">
+            <h2>הקובץ להתקנה</h2>
+            <p>זה הקובץ שצריך לפתוח, להוריד או להעתיק לטלוויזיה. השם שלו הוא BiTV-TV.apk.</p>
+            <div class="copy-row">
+              <code id="tv-apk-path">בודק...</code>
+              <button class="btn secondary" data-copy="tv-apk-path">העתק נתיב</button>
+              <button class="btn secondary" id="reveal-apk-btn">הצג את הקובץ במחשב</button>
+            </div>
+            <p class="hint" id="tv-apk-detail"></p>
+          </div>
+
+          <div class="panel">
+            <h2>כתובות להזנה בטלוויזיה</h2>
+            <p>כתובת הורדת האפליקציה:</p>
+            <div class="copy-row">
+              <code id="tv-download-url">בודק...</code>
+              <button class="btn secondary" data-copy="tv-download-url">העתק</button>
+            </div>
+            <p>כתובת השרת להזנה בתוך BiTV בטלוויזיה:</p>
+            <div class="copy-row">
+              <code id="tv-api-url">בודק...</code>
+              <button class="btn secondary" data-copy="tv-api-url">העתק</button>
+            </div>
+            <p class="hint" id="tv-message"></p>
           </div>
         </section>
 

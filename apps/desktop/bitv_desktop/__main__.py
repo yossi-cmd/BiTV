@@ -46,11 +46,28 @@ def _run_server() -> None:
     )
 
 
+def _autostart() -> None:
+    from .envfile import public_settings
+    from .paths import SESSION_PATH
+    from .processes import PROCESSES
+
+    settings = public_settings()
+    if settings.get("ready") and SESSION_PATH.exists():
+        try:
+            PROCESSES.start_all()
+        except Exception as exc:  # noqa: BLE001
+            print(f"BiTV autostart failed: {exc}")
+
+
 def _open_window() -> None:
     url = f"http://{CONTROL_HOST}:{CONTROL_PORT}"
     try:
         import webview
 
+        try:
+            webview.settings["OPEN_EXTERNAL_LINKS_IN_BROWSER"] = True
+        except Exception:
+            pass
         webview.create_window("BiTV", url, width=1180, height=820, min_size=(900, 680))
         webview.start()
         return
@@ -72,6 +89,7 @@ def main() -> None:
         thread = threading.Thread(target=_run_server, daemon=True)
         thread.start()
         _wait_until_up()
+    _autostart()
     if "--server-only" in sys.argv:
         if already_running:
             return

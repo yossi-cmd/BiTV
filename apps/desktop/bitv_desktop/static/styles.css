@@ -75,7 +75,33 @@ main { padding: 28px 32px 40px; }
 h1, h2, h3, p { margin: 0; }
 h1 { font-size: 32px; }
 h2 { font-size: 22px; margin-bottom: 8px; }
-.topbar p, .panel p, .hint, .card p { color: var(--muted); }
+.topbar p, .panel p, .hint, .card p, .steps { color: var(--muted); }
+
+#top-message { min-height: 1.2em; margin: -8px 0 18px; }
+
+.steps {
+  margin: 0;
+  padding-right: 18px;
+  display: grid;
+  gap: 8px;
+}
+
+.copy-row {
+  display: flex;
+  gap: 10px;
+  align-items: center;
+  margin-bottom: 14px;
+}
+
+.copy-row code {
+  flex: 1;
+  background: #0f0f0f;
+  border: 1px solid var(--line);
+  border-radius: 10px;
+  padding: 10px 12px;
+  overflow-wrap: anywhere;
+  color: #fff;
+}
 
 .top-actions, .row, .panel-head {
   display: flex;
