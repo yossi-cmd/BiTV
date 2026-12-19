@@ -1,0 +1,168 @@
+<!DOCTYPE html>
+<html lang="he" dir="rtl">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>BiTV</title>
+    <link rel="preconnect" href="https://fonts.googleapis.com" />
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+    <link href="https://fonts.googleapis.com/css2?family=Heebo:wght@400;500;700;800&display=swap" rel="stylesheet" />
+    <link rel="stylesheet" href="/static/styles.css" />
+  </head>
+  <body>
+    <div class="app">
+      <aside class="sidebar">
+        <img class="wordmark" src="/brand/bitv-wordmark.png" alt="BiTV" />
+        <nav>
+          <button class="nav-btn active" data-view="home">בית</button>
+          <button class="nav-btn" data-view="keys">מפתחות</button>
+          <button class="nav-btn" data-view="telegram">טלגרם</button>
+          <button class="nav-btn" data-view="sources">קבוצות וערוצים</button>
+          <button class="nav-btn" data-view="logs">לוגים</button>
+        </nav>
+        <p class="sidebar-note">המפתחות נשמרים רק במחשב הזה.</p>
+      </aside>
+
+      <main>
+        <header class="topbar">
+          <div>
+            <h1 id="page-title">לוח שליטה</h1>
+            <p id="page-subtitle">הפעלה נוחה של BiTV בלי טרמינל</p>
+          </div>
+          <div class="top-actions">
+            <button class="btn secondary" id="refresh-btn">רענון</button>
+            <button class="btn primary" id="open-web-btn">פתח את BiTV</button>
+          </div>
+        </header>
+
+        <section id="view-home" class="view">
+          <div class="cards">
+            <article class="card">
+              <span class="label">API</span>
+              <strong id="api-state">בודק...</strong>
+              <p id="api-detail">פורט 8090</p>
+            </article>
+            <article class="card">
+              <span class="label">אתר</span>
+              <strong id="web-state">בודק...</strong>
+              <p id="web-detail">פורט 3000</p>
+            </article>
+            <article class="card">
+              <span class="label">טלגרם</span>
+              <strong id="tg-state">בודק...</strong>
+              <p id="tg-detail">סשן מקומי</p>
+            </article>
+            <article class="card">
+              <span class="label">הגדרות</span>
+              <strong id="setup-state">בודק...</strong>
+              <p id="setup-detail">מפתחות ומקורות</p>
+            </article>
+          </div>
+
+          <div class="panel">
+            <h2>הפעלה</h2>
+            <p>כפתור אחד מרים את השרת ואת האתר. אחרי זה אפשר לפתוח את BiTV בדפדפן או בטלוויזיה.</p>
+            <div class="row">
+              <button class="btn primary" id="start-all-btn">הפעל הכל</button>
+              <button class="btn secondary" id="stop-all-btn">עצור הכל</button>
+              <button class="btn secondary" id="setup-btn">התקן תלויות</button>
+            </div>
+            <p class="hint" id="home-message"></p>
+          </div>
+
+          <div class="panel">
+            <h2>מוכנות המחשב</h2>
+            <ul class="checklist" id="tools-list"></ul>
+          </div>
+        </section>
+
+        <section id="view-keys" class="view hidden">
+          <form class="panel" id="keys-form">
+            <h2>מפתחות וחיבורים</h2>
+            <p>אם שדה סודי נשאר ריק, הערך השמור לא משתנה.</p>
+            <div class="grid">
+              <label>Telegram API ID<input name="TELEGRAM_API_ID" autocomplete="off" placeholder="השאר ריק כדי לא לשנות" /></label>
+              <label>Telegram API Hash<input name="TELEGRAM_API_HASH" type="password" autocomplete="off" placeholder="השאר ריק כדי לא לשנות" /></label>
+              <label class="wide">TMDB Read Token<input name="TMDB_READ_TOKEN" type="password" autocomplete="off" placeholder="השאר ריק כדי לא לשנות" /></label>
+              <label>Gemini API Key<input name="GEMINI_API_KEY" type="password" autocomplete="off" placeholder="השאר ריק כדי לא לשנות" /></label>
+              <label>Gemini Model<input name="GEMINI_MODEL" /></label>
+              <label>OpenSubtitles Key<input name="OPENSUBTITLES_API_KEY" type="password" autocomplete="off" placeholder="אופציונלי" /></label>
+              <label>SubDL Key<input name="SUBDL_API_KEY" type="password" autocomplete="off" placeholder="אופציונלי" /></label>
+              <label>Wyzie Key<input name="WYZIE_API_KEY" type="password" autocomplete="off" placeholder="אופציונלי" /></label>
+            </div>
+            <div class="secret-hints" id="secret-hints"></div>
+            <div class="row">
+              <button class="btn primary" type="submit">שמור מפתחות</button>
+            </div>
+            <p class="hint" id="keys-message"></p>
+          </form>
+        </section>
+
+        <section id="view-telegram" class="view hidden">
+          <div class="panel">
+            <h2>התחברות לטלגרם</h2>
+            <p id="telegram-status-text">בודק חיבור...</p>
+            <div id="login-authorized" class="hidden">
+              <p id="telegram-user"></p>
+              <button class="btn secondary" id="logout-btn">התנתק</button>
+            </div>
+            <form id="phone-form" class="stack">
+              <label>מספר טלפון בפורמט בינלאומי
+                <input id="phone-input" placeholder="+9725..." autocomplete="tel" />
+              </label>
+              <button class="btn primary" type="submit">שלח קוד</button>
+            </form>
+            <form id="code-form" class="stack hidden">
+              <label>קוד מטלגרם
+                <input id="code-input" autocomplete="one-time-code" />
+              </label>
+              <button class="btn primary" type="submit">אשר קוד</button>
+            </form>
+            <form id="password-form" class="stack hidden">
+              <label>סיסמת אימות דו-שלבי
+                <input id="password-input" type="password" />
+              </label>
+              <button class="btn primary" type="submit">אשר סיסמה</button>
+            </form>
+            <p class="hint" id="telegram-message"></p>
+          </div>
+        </section>
+
+        <section id="view-sources" class="view hidden">
+          <div class="panel">
+            <div class="panel-head">
+              <div>
+                <h2>בחירת קבוצות וערוצים</h2>
+                <p>סמן את המקורות שמהם BiTV יחפש סרטים וסדרות.</p>
+              </div>
+              <button class="btn secondary" id="load-sources-btn">טען רשימה מטלגרם</button>
+            </div>
+            <input id="source-search" placeholder="חיפוש לפי שם" />
+            <div id="sources-list" class="sources"></div>
+            <div class="row">
+              <button class="btn primary" id="save-sources-btn">שמור בחירה</button>
+            </div>
+            <p class="hint" id="sources-message"></p>
+          </div>
+        </section>
+
+        <section id="view-logs" class="view hidden">
+          <div class="panel">
+            <h2>לוגים</h2>
+            <div class="logs-grid">
+              <div>
+                <h3>API</h3>
+                <pre id="api-logs"></pre>
+              </div>
+              <div>
+                <h3>Web</h3>
+                <pre id="web-logs"></pre>
+              </div>
+            </div>
+          </div>
+        </section>
+      </main>
+    </div>
+    <script src="/static/app.js"></script>
+  </body>
+</html>

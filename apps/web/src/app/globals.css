@@ -1,0 +1,226 @@
+@import "tailwindcss";
+
+:root {
+  --bg: #141414;
+  --bg-elevated: #181818;
+  --text: #ffffff;
+  --muted: #b3b3b3;
+  --accent: #e50914;
+  --line: rgba(255, 255, 255, 0.12);
+}
+
+@theme inline {
+  --color-background: var(--bg);
+  --color-foreground: var(--text);
+  --font-sans: var(--font-heebo);
+}
+
+* {
+  box-sizing: border-box;
+}
+
+html,
+body {
+  min-height: 100%;
+  background: var(--bg);
+  color: var(--text);
+}
+
+body {
+  margin: 0;
+  font-family: var(--font-heebo), "Heebo", sans-serif;
+}
+
+a {
+  text-decoration: none;
+}
+
+nextjs-portal {
+  display: none !important;
+}
+
+:focus {
+  outline: none;
+}
+
+a:focus-visible,
+button:focus-visible,
+input:focus-visible,
+select:focus-visible {
+  outline: none;
+  box-shadow: none;
+}
+
+.btn-primary {
+  background: #ffffff;
+  color: #141414;
+}
+
+.btn-secondary {
+  background: rgba(255, 255, 255, 0.16);
+  color: #ffffff;
+}
+
+input,
+textarea {
+  text-align: start;
+}
+
+.row-scroll {
+  display: flex;
+  gap: 8px;
+  overflow-x: auto;
+  padding: 8px 0 18px;
+  scrollbar-width: none;
+}
+
+.row-scroll::-webkit-scrollbar {
+  display: none;
+}
+
+.player-shell video::cue {
+  background: rgba(0, 0, 0, 0.55);
+  color: #ffffff;
+  font-size: var(--cue-size, 1.15rem);
+  unicode-bidi: isolate;
+}
+
+.player-icon {
+  display: inline-flex;
+  height: 40px;
+  min-width: 40px;
+  align-items: center;
+  justify-content: center;
+  border-radius: 999px;
+  color: #ffffff;
+}
+
+.player-volume {
+  appearance: none;
+  height: 3px;
+  border-radius: 999px;
+  background: rgba(255, 255, 255, 0.28);
+  outline: none;
+}
+
+.player-volume::-webkit-slider-thumb {
+  appearance: none;
+  width: 12px;
+  height: 12px;
+  border-radius: 999px;
+  background: #ffffff;
+}
+
+.player-icon:hover {
+  background: rgba(255, 255, 255, 0.12);
+}
+
+.player-range {
+  appearance: none;
+  height: 4px;
+  border-radius: 999px;
+  background: linear-gradient(
+    to right,
+    #e50914 0%,
+    #e50914 var(--progress, 0%),
+    rgba(255, 255, 255, 0.28) var(--progress, 0%),
+    rgba(255, 255, 255, 0.28) 100%
+  );
+  outline: none;
+}
+
+.player-range::-webkit-slider-thumb {
+  appearance: none;
+  width: 14px;
+  height: 14px;
+  border-radius: 999px;
+  background: #e50914;
+}
+
+.skeleton {
+  background: linear-gradient(90deg, #1f1f1f 0%, #2a2a2a 50%, #1f1f1f 100%);
+  background-size: 200% 100%;
+  animation: shimmer 1.4s ease-in-out infinite;
+}
+
+@keyframes shimmer {
+  0% { background-position: 100% 0; }
+  100% { background-position: -100% 0; }
+}
+
+.brand-splash {
+  position: fixed;
+  inset: 0;
+  z-index: 80;
+  display: grid;
+  place-items: center;
+  background: #000;
+  animation: splash-screen 2.35s ease forwards;
+}
+
+.brand-splash-mark {
+  width: min(22vw, 132px);
+  height: auto;
+  animation: splash-mark 2.15s cubic-bezier(0.16, 0.72, 0.18, 1) forwards;
+}
+
+.brand-splash-leave {
+  pointer-events: none;
+}
+
+@keyframes splash-mark {
+  0% {
+    opacity: 0;
+    transform: scale(0.78);
+  }
+  16% {
+    opacity: 1;
+    transform: scale(1);
+  }
+  62% {
+    opacity: 1;
+    transform: scale(1.04);
+  }
+  100% {
+    opacity: 0;
+    transform: scale(9);
+  }
+}
+
+@keyframes splash-screen {
+  0%,
+  82% {
+    opacity: 1;
+  }
+  100% {
+    opacity: 0;
+    visibility: hidden;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .brand-splash {
+    animation: splash-screen-reduced 0.58s ease forwards;
+  }
+
+  .brand-splash-mark {
+    width: 96px;
+    animation: splash-mark-reduced 0.4s ease forwards;
+  }
+}
+
+@keyframes splash-mark-reduced {
+  from { opacity: 0; }
+  to { opacity: 1; }
+}
+
+@keyframes splash-screen-reduced {
+  0%,
+  68% {
+    opacity: 1;
+  }
+  100% {
+    opacity: 0;
+    visibility: hidden;
+  }
+}

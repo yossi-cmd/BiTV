@@ -1,0 +1,317 @@
+const titles = {
+  home: ["לוח שליטה", "הפעלה נוחה של BiTV בלי טרמינל"],
+  keys: ["מפתחות", "הזנה מקומית של כל המפתחות"],
+  telegram: ["טלגרם", "התחברות לחשבון בלי טרמינל"],
+  sources: ["קבוצות וערוצים", "בחירה מתוך החשבון המחובר"],
+  logs: ["לוגים", "פלט ההפעלה של השרת והאתר"],
+};
+
+const state = {
+  status: null,
+  sources: [],
+};
+
+function $(id) {
+  return document.getElementById(id);
+}
+
+function showMessage(id, text, ok = true) {
+  const el = $(id);
+  el.textContent = text || "";
+  el.className = `hint ${text ? (ok ? "ok" : "bad") : ""}`;
+}
+
+async function api(path, options = {}) {
+  const response = await fetch(path, {
+    headers: { "Content-Type": "application/json" },
+    ...options,
+  });
+  const data = await response.json().catch(() => ({}));
+  if (!response.ok) {
+    throw new Error(data.detail || "הפעולה נכשלה");
+  }
+  return data;
+}
+
+function setView(name) {
+  document.querySelectorAll(".view").forEach((view) => view.classList.add("hidden"));
+  document.querySelectorAll(".nav-btn").forEach((btn) => {
+    btn.classList.toggle("active", btn.dataset.view === name);
+  });
+  $(`view-${name}`).classList.remove("hidden");
+  $("page-title").textContent = titles[name][0];
+  $("page-subtitle").textContent = titles[name][1];
+  if (name === "logs") refreshLogs();
+}
+
+function processLabel(info) {
+  if (!info.running) return ["כבוי", "bad"];
+  if (info.external) return ["רץ מבחוץ", "ok"];
+  return ["רץ", "ok"];
+}
+
+function renderStatus(payload) {
+  state.status = payload;
+  const [apiText, apiClass] = processLabel(payload.processes.api);
+  const [webText, webClass] = processLabel(payload.processes.web);
+  $("api-state").textContent = apiText;
+  $("api-state").className = apiClass;
+  $("web-state").textContent = webText;
+  $("web-state").className = webClass;
+
+  const telegram = payload.telegram || {};
+  $("tg-state").textContent = telegram.authorized ? "מחובר" : "לא מחובר";
+  $("tg-state").className = telegram.authorized ? "ok" : "bad";
+  $("tg-detail").textContent = telegram.user
+    ? telegram.user.username || telegram.user.first_name || "חשבון מחובר"
+    : telegram.held_by_api
+      ? "הסשן בשימוש על ידי ה-API"
+      : "סשן מקומי";
+
+  const missing = payload.settings.missing || [];
+  $("setup-state").textContent = missing.length ? "חסר" : "מוכן";
+  $("setup-state").className = missing.length ? "bad" : "ok";
+  $("setup-detail").textContent = missing.length ? missing.join(", ") : "אפשר להפעיל";
+
+  if (payload.processes.api.external || payload.processes.web.external) {
+    showMessage(
+      "home-message",
+      "יש תהליכים שכבר רצים. אפשר להשאיר אותם פעילים. טעינת קבוצות או התחברות מחדש תעצור את ה-API ואז אפשר להפעיל הכל שוב."
+    );
+  }
+
+  const tools = payload.tools;
+  $("tools-list").innerHTML = [
+    ["Python", tools.python.ok, tools.python.version || tools.python.path],
+    ["Node.js", tools.node.ok, tools.node.path || "חסר"],
+    ["npm", tools.npm.ok, tools.npm.path || "חסר"],
+    ["סביבת API", tools.api_venv, tools.api_venv ? "מוכנה" : "תותקן בהפעלה הראשונה"],
+    ["חבילות האתר", tools.web_deps, tools.web_deps ? "מותקנות" : "יותקנו בהפעלה הראשונה"],
+  ]
+    .map(
+      ([label, ok, detail]) =>
+        `<li><span>${label}</span><span class="${ok ? "ok" : "bad"}">${detail}</span></li>`
+    )
+    .join("");
+
+  renderTelegram(telegram);
+  fillKeys(payload.settings);
+}
+
+function fillKeys(settings) {
+  const form = $("keys-form");
+  form.GEMINI_MODEL.value = settings.public.GEMINI_MODEL || "";
+  $("secret-hints").innerHTML = Object.entries(settings.secrets)
+    .map(([key, info]) => `<div class="hint-row"><span>${key}</span><span class="${info.set ? "ok" : "bad"}">${info.set ? "שמור במחשב" : "לא הוגדר"}</span></div>`)
+    .join("");
+}
+
+function renderTelegram(telegram) {
+  const authorized = Boolean(telegram.authorized);
+  $("telegram-status-text").textContent = authorized
+    ? "החשבון מחובר במחשב הזה."
+    : "צריך להתחבר עם מספר הטלפון של החשבון.";
+  $("login-authorized").classList.toggle("hidden", !authorized);
+  $("phone-form").classList.toggle("hidden", authorized);
+  $("code-form").classList.add("hidden");
+  $("password-form").classList.add("hidden");
+  if (authorized) {
+    const user = telegram.user || {};
+    $("telegram-user").textContent = user.username
+      ? `@${user.username}`
+      : user.first_name || "החשבון מחובר";
+  }
+}
+
+async function refreshStatus() {
+  const payload = await api("/api/status");
+  renderStatus(payload);
+}
+
+async function refreshLogs() {
+  const logs = await api("/api/logs");
+  $("api-logs").textContent = (logs.api || []).join("\n") || "אין לוגים עדיין";
+  $("web-logs").textContent = (logs.web || []).join("\n") || "אין לוגים עדיין";
+}
+
+async function withBusy(button, work) {
+  const original = button.textContent;
+  button.disabled = true;
+  try {
+    await work();
+  } finally {
+    button.disabled = false;
+    button.textContent = original;
+  }
+}
+
+document.querySelectorAll(".nav-btn").forEach((btn) => {
+  btn.addEventListener("click", () => setView(btn.dataset.view));
+});
+
+$("refresh-btn").addEventListener("click", () => {
+  refreshStatus().catch((err) => showMessage("home-message", err.message, false));
+  if (!$("view-logs").classList.contains("hidden")) {
+    refreshLogs().catch(() => {});
+  }
+});
+$("open-web-btn").addEventListener("click", () => window.open("http://127.0.0.1:3000", "_blank"));
+
+$("start-all-btn").addEventListener("click", (event) =>
+  withBusy(event.currentTarget, async () => {
+    showMessage("home-message", "מפעיל...");
+    await api("/api/processes/start", { method: "POST" });
+    await refreshStatus();
+    showMessage("home-message", "BiTV רץ. אפשר לפתוח את האתר.");
+  }).catch((err) => showMessage("home-message", err.message, false))
+);
+
+$("stop-all-btn").addEventListener("click", (event) =>
+  withBusy(event.currentTarget, async () => {
+    await api("/api/processes/stop", { method: "POST" });
+    await refreshStatus();
+    showMessage("home-message", "התהליכים שהאפליקציה הפעילה נעצרו.");
+  }).catch((err) => showMessage("home-message", err.message, false))
+);
+
+$("setup-btn").addEventListener("click", (event) =>
+  withBusy(event.currentTarget, async () => {
+    showMessage("home-message", "מתקין תלויות. זה יכול לקחת כמה דקות...");
+    await api("/api/setup", { method: "POST" });
+    await refreshStatus();
+    showMessage("home-message", "התלויות מוכנות.");
+  }).catch((err) => showMessage("home-message", err.message, false))
+);
+
+$("keys-form").addEventListener("submit", async (event) => {
+  event.preventDefault();
+  const form = event.currentTarget;
+  const values = {};
+  [...form.elements].forEach((el) => {
+    if (el.name) values[el.name] = el.value;
+  });
+  try {
+    await api("/api/settings", { method: "POST", body: JSON.stringify({ values }) });
+    form.TELEGRAM_API_HASH.value = "";
+    form.TMDB_READ_TOKEN.value = "";
+    form.GEMINI_API_KEY.value = "";
+    form.OPENSUBTITLES_API_KEY.value = "";
+    form.SUBDL_API_KEY.value = "";
+    form.WYZIE_API_KEY.value = "";
+    await refreshStatus();
+    showMessage("keys-message", "המפתחות נשמרו במחשב.");
+  } catch (err) {
+    showMessage("keys-message", err.message, false);
+  }
+});
+
+$("phone-form").addEventListener("submit", async (event) => {
+  event.preventDefault();
+  try {
+    const result = await api("/api/telegram/send-code", {
+      method: "POST",
+      body: JSON.stringify({ phone: $("phone-input").value }),
+    });
+    if (result.authorized) {
+      await refreshStatus();
+      showMessage("telegram-message", "כבר היית מחובר.");
+      return;
+    }
+    $("code-form").classList.remove("hidden");
+    showMessage("telegram-message", "הקוד נשלח לטלגרם.");
+  } catch (err) {
+    showMessage("telegram-message", err.message, false);
+  }
+});
+
+$("code-form").addEventListener("submit", async (event) => {
+  event.preventDefault();
+  try {
+    const result = await api("/api/telegram/code", {
+      method: "POST",
+      body: JSON.stringify({ code: $("code-input").value }),
+    });
+    if (result.needs_password) {
+      $("password-form").classList.remove("hidden");
+      showMessage("telegram-message", "צריך גם את סיסמת האימות הדו-שלבי.");
+      return;
+    }
+    await refreshStatus();
+    showMessage("telegram-message", "ההתחברות הצליחה.");
+  } catch (err) {
+    showMessage("telegram-message", err.message, false);
+  }
+});
+
+$("password-form").addEventListener("submit", async (event) => {
+  event.preventDefault();
+  try {
+    await api("/api/telegram/password", {
+      method: "POST",
+      body: JSON.stringify({ password: $("password-input").value }),
+    });
+    $("password-input").value = "";
+    await refreshStatus();
+    showMessage("telegram-message", "ההתחברות הצליחה.");
+  } catch (err) {
+    showMessage("telegram-message", err.message, false);
+  }
+});
+
+$("logout-btn").addEventListener("click", async () => {
+  try {
+    await api("/api/telegram/logout", { method: "POST" });
+    await refreshStatus();
+    showMessage("telegram-message", "החשבון נותק מהמחשב הזה.");
+  } catch (err) {
+    showMessage("telegram-message", err.message, false);
+  }
+});
+
+function renderSources() {
+  const query = $("source-search").value.trim().toLowerCase();
+  const items = state.sources.filter((item) => !query || (item.title || "").toLowerCase().includes(query));
+  $("sources-list").innerHTML = items
+    .map((item) => {
+      const kind = item.kind === "channel" ? "ערוץ" : "קבוצה";
+      return `<label class="source-item">
+        <span>
+          <strong>${item.title || item.enter_as}</strong>
+          <div class="source-meta">${kind} · ${item.enter_as}${item.noforwards ? " · מוגן" : ""}</div>
+        </span>
+        <input type="checkbox" data-source="${item.enter_as}" ${item.selected ? "checked" : ""} />
+      </label>`;
+    })
+    .join("");
+}
+
+$("load-sources-btn").addEventListener("click", (event) =>
+  withBusy(event.currentTarget, async () => {
+    showMessage("sources-message", "טוען קבוצות וערוצים...");
+    const payload = await api("/api/telegram/sources");
+    state.sources = payload.sources || [];
+    renderSources();
+    showMessage("sources-message", `נטענו ${payload.count} מקורות.`);
+  }).catch((err) => showMessage("sources-message", err.message, false))
+);
+
+$("source-search").addEventListener("input", renderSources);
+
+$("save-sources-btn").addEventListener("click", async () => {
+  const selected = [...document.querySelectorAll("#sources-list input[type=checkbox]:checked")].map(
+    (input) => input.dataset.source
+  );
+  try {
+    await api("/api/telegram/sources", { method: "POST", body: JSON.stringify({ sources: selected }) });
+    await refreshStatus();
+    showMessage("sources-message", `נשמרו ${selected.length} מקורות.`);
+  } catch (err) {
+    showMessage("sources-message", err.message, false);
+  }
+});
+
+refreshStatus().catch((err) => showMessage("home-message", err.message, false));
+setInterval(() => {
+  refreshStatus().catch(() => {});
+  if (!$("view-logs").classList.contains("hidden")) refreshLogs().catch(() => {});
+}, 4000);
