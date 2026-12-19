@@ -10,6 +10,7 @@ const titles = {
 const state = {
   status: null,
   sources: [],
+  loginPhase: "phone",
 };
 
 function $(id) {
@@ -113,13 +114,18 @@ function fillKeys(settings) {
 
 function renderTelegram(telegram) {
   const authorized = Boolean(telegram.authorized);
+  if (authorized) state.loginPhase = "phone";
   $("telegram-status-text").textContent = authorized
     ? "החשבון מחובר במחשב הזה."
-    : "צריך להתחבר עם מספר הטלפון של החשבון.";
+    : state.loginPhase === "code"
+      ? "הקוד נשלח. הזן אותו כאן כדי להשלים את ההתחברות."
+      : state.loginPhase === "password"
+        ? "צריך גם את סיסמת האימות הדו-שלבי."
+        : "צריך להתחבר עם מספר הטלפון של החשבון.";
   $("login-authorized").classList.toggle("hidden", !authorized);
-  $("phone-form").classList.toggle("hidden", authorized);
-  $("code-form").classList.add("hidden");
-  $("password-form").classList.add("hidden");
+  $("phone-form").classList.toggle("hidden", authorized || state.loginPhase !== "phone");
+  $("code-form").classList.toggle("hidden", authorized || state.loginPhase !== "code");
+  $("password-form").classList.toggle("hidden", authorized || state.loginPhase !== "password");
   if (authorized) {
     const user = telegram.user || {};
     $("telegram-user").textContent = user.username
@@ -260,10 +266,13 @@ $("phone-form").addEventListener("submit", async (event) => {
       body: JSON.stringify({ phone: $("phone-input").value }),
     });
     if (result.authorized) {
+      state.loginPhase = "phone";
       await refreshStatus();
       showMessage("telegram-message", "כבר היית מחובר.");
       return;
     }
+    state.loginPhase = "code";
+    $("phone-form").classList.add("hidden");
     $("code-form").classList.remove("hidden");
     showMessage("telegram-message", "הקוד נשלח לטלגרם.");
   } catch (err) {
@@ -279,10 +288,12 @@ $("code-form").addEventListener("submit", async (event) => {
       body: JSON.stringify({ code: $("code-input").value }),
     });
     if (result.needs_password) {
+      state.loginPhase = "password";
       $("password-form").classList.remove("hidden");
       showMessage("telegram-message", "צריך גם את סיסמת האימות הדו-שלבי.");
       return;
     }
+    state.loginPhase = "phone";
     await refreshStatus();
     showMessage("telegram-message", "ההתחברות הצליחה.");
   } catch (err) {
@@ -298,6 +309,7 @@ $("password-form").addEventListener("submit", async (event) => {
       body: JSON.stringify({ password: $("password-input").value }),
     });
     $("password-input").value = "";
+    state.loginPhase = "phone";
     await refreshStatus();
     showMessage("telegram-message", "ההתחברות הצליחה.");
   } catch (err) {
@@ -308,6 +320,7 @@ $("password-form").addEventListener("submit", async (event) => {
 $("logout-btn").addEventListener("click", async () => {
   try {
     await api("/api/telegram/logout", { method: "POST" });
+    state.loginPhase = "phone";
     await refreshStatus();
     showMessage("telegram-message", "החשבון נותק מהמחשב הזה.");
   } catch (err) {

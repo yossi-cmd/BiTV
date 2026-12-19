@@ -47,12 +47,24 @@ def _run_server() -> None:
 
 
 def _autostart() -> None:
+    import asyncio
+
     from .envfile import public_settings
-    from .paths import SESSION_PATH
     from .processes import PROCESSES
+    from .telegram_auth import AUTH
 
     settings = public_settings()
-    if settings.get("ready") and SESSION_PATH.exists():
+    try:
+        async def _check() -> dict:
+            telegram_status = await AUTH.status(probe=True)
+            await AUTH.disconnect()
+            return telegram_status
+
+        telegram = asyncio.run(_check())
+    except Exception as exc:  # noqa: BLE001
+        print(f"BiTV telegram check failed: {exc}")
+        telegram = {"authorized": False}
+    if settings.get("ready") and telegram.get("authorized"):
         try:
             PROCESSES.start_all()
         except Exception as exc:  # noqa: BLE001

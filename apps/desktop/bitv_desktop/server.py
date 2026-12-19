@@ -55,7 +55,7 @@ async def brand(name: str) -> FileResponse:
 async def status() -> dict[str, Any]:
     telegram: dict[str, Any]
     try:
-        telegram = await AUTH.status(probe=False)
+        telegram = await AUTH.status(probe=not AUTH.status_known and not port_open(API_PORT))
     except Exception as exc:  # noqa: BLE001
         telegram = {"authorized": False, "ready": False, "error": str(exc)}
     return {
@@ -152,7 +152,7 @@ async def start_all() -> dict[str, Any]:
     if not settings["ready"]:
         raise HTTPException(status_code=400, detail="חסרים מפתחות או מקורות טלגרם")
     processes = PROCESSES.status()
-    if not (processes["api"]["running"] and SESSION_PATH.exists()):
+    if not (processes["api"]["running"] and AUTH.authorized):
         telegram = await AUTH.status(probe=True)
         if not telegram.get("authorized"):
             raise HTTPException(status_code=400, detail="צריך להתחבר לטלגרם לפני ההפעלה")

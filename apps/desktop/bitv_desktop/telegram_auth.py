@@ -22,6 +22,22 @@ class TelegramAuth:
         self.client: TelegramClient | None = None
         self.phone: str | None = None
         self.lock = asyncio.Lock()
+        self.authorized = False
+        self.login_pending = False
+        self.user: dict[str, Any] | None = None
+        self.status_known = False
+
+    def _mark_authorized(self, user: dict[str, Any] | None) -> None:
+        self.authorized = True
+        self.login_pending = False
+        self.user = user
+        self.status_known = True
+
+    def _mark_logged_out(self) -> None:
+        self.authorized = False
+        self.login_pending = False
+        self.user = None
+        self.status_known = True
 
     def _settings(self) -> tuple[int, str]:
         values = apply_to_environ()
@@ -64,12 +80,17 @@ class TelegramAuth:
 
         api_up = port_open(API_PORT)
         if not probe:
-            return {
-                "authorized": session_exists,
+            authorized = bool(self.authorized and not self.login_pending)
+            payload = {
+                "authorized": authorized,
                 "ready": True,
                 "session_exists": session_exists,
                 "held_by_api": api_up,
+                "login_pending": self.login_pending,
             }
+            if authorized and self.user:
+                payload["user"] = self.user
+            return payload
 
         await self._release_api_session()
 
@@ -79,17 +100,24 @@ class TelegramAuth:
             payload: dict[str, Any] = {
                 "authorized": authorized,
                 "ready": True,
-                "session_exists": session_exists,
+                "session_exists": SESSION_PATH.exists(),
                 "needs_password": False,
+                "login_pending": self.login_pending and not authorized,
             }
             if authorized:
                 me = await client.get_me()
-                payload["user"] = {
+                user = {
                     "id": me.id,
                     "username": getattr(me, "username", None),
                     "first_name": getattr(me, "first_name", None),
                     "phone": getattr(me, "phone", None),
                 }
+                payload["user"] = user
+                self._mark_authorized(user)
+            else:
+                self.authorized = False
+                self.user = None
+                self.status_known = True
             return payload
 
     async def send_code(self, phone: str) -> dict[str, Any]:
@@ -101,21 +129,27 @@ class TelegramAuth:
             client = await self._client()
             if await client.is_user_authorized():
                 me = await client.get_me()
+                user = {
+                    "id": me.id,
+                    "username": getattr(me, "username", None),
+                    "first_name": getattr(me, "first_name", None),
+                }
+                self._mark_authorized(user)
                 return {
                     "ok": True,
                     "authorized": True,
-                    "user": {
-                        "id": me.id,
-                        "username": getattr(me, "username", None),
-                        "first_name": getattr(me, "first_name", None),
-                    },
+                    "user": user,
                 }
             try:
                 await client.send_code_request(phone)
             except FloodWaitError as exc:
                 raise RuntimeError(f"טלגרם ביקש להמתין {exc.seconds} שניות") from exc
             self.phone = phone
-            return {"ok": True, "phone": phone, "code_sent": True}
+            self.authorized = False
+            self.login_pending = True
+            self.user = None
+            self.status_known = True
+            return {"ok": True, "phone": phone, "code_sent": True, "authorized": False}
 
     async def submit_code(self, code: str) -> dict[str, Any]:
         if not self.phone:
@@ -127,21 +161,26 @@ class TelegramAuth:
             try:
                 await client.sign_in(phone=self.phone, code=code)
             except SessionPasswordNeededError:
-                return {"ok": True, "needs_password": True}
+                self.authorized = False
+                self.login_pending = True
+                self.status_known = True
+                return {"ok": True, "needs_password": True, "authorized": False}
             except PhoneCodeInvalidError as exc:
                 raise RuntimeError("קוד ההתחברות שגוי") from exc
             except PhoneCodeExpiredError as exc:
                 raise RuntimeError("קוד ההתחברות פג. שלח קוד חדש") from exc
             me = await client.get_me()
+            user = {
+                "id": me.id,
+                "username": getattr(me, "username", None),
+                "first_name": getattr(me, "first_name", None),
+            }
+            self._mark_authorized(user)
             return {
                 "ok": True,
                 "needs_password": False,
                 "authorized": True,
-                "user": {
-                    "id": me.id,
-                    "username": getattr(me, "username", None),
-                    "first_name": getattr(me, "first_name", None),
-                },
+                "user": user,
             }
 
     async def submit_password(self, password: str) -> dict[str, Any]:
@@ -150,14 +189,16 @@ class TelegramAuth:
             client = await self._client()
             await client.sign_in(password=password)
             me = await client.get_me()
+            user = {
+                "id": me.id,
+                "username": getattr(me, "username", None),
+                "first_name": getattr(me, "first_name", None),
+            }
+            self._mark_authorized(user)
             return {
                 "ok": True,
                 "authorized": True,
-                "user": {
-                    "id": me.id,
-                    "username": getattr(me, "username", None),
-                    "first_name": getattr(me, "first_name", None),
-                },
+                "user": user,
             }
 
     async def list_sources(self) -> list[dict[str, Any]]:
@@ -165,7 +206,13 @@ class TelegramAuth:
         async with self.lock:
             client = await self._client()
             if not await client.is_user_authorized():
+                self.authorized = False
+                self.user = None
+                self.status_known = True
                 raise RuntimeError("צריך להתחבר לטלגרם קודם")
+            self.authorized = True
+            self.login_pending = False
+            self.status_known = True
             items: list[dict[str, Any]] = []
             async for dialog in client.iter_dialogs():
                 entity = dialog.entity
@@ -198,6 +245,7 @@ class TelegramAuth:
         journal = SESSION_PATH.with_name(SESSION_PATH.name + "-journal")
         if journal.exists():
             journal.unlink()
+        self._mark_logged_out()
         return {"ok": True, "authorized": False}
 
 
