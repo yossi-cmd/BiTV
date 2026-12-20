@@ -101,6 +101,40 @@ def copy_payload(payload: Path) -> None:
         copy_item(ROOT / "releases" / "BiTV-TV.apk", payload / "releases" / "BiTV-TV.apk")
 
 
+def slim_web(
+    web: Path,
+    npm: str | None,
+    env: dict[str, str] | None = None,
+    npm_platform: tuple[str, str] | None = None,
+) -> None:
+    if npm and (web / "node_modules").exists():
+        npm_path = str(Path(npm).resolve())
+        command = [npm_path, "prune", "--omit=dev", "--ignore-scripts"]
+        if npm_platform:
+            command.extend([f"--os={npm_platform[0]}", f"--cpu={npm_platform[1]}"])
+        subprocess.check_call(command, cwd=web, env=env)
+    cache = web / ".next" / "cache"
+    if cache.exists():
+        shutil.rmtree(cache)
+    for folder in (web / "node_modules", web / ".next"):
+        if not folder.exists():
+            continue
+        for mapped in folder.rglob("*.map"):
+            mapped.unlink(missing_ok=True)
+
+
+def slim_payload(
+    payload: Path,
+    npm: str | None,
+    env: dict[str, str] | None = None,
+    npm_platform: tuple[str, str] | None = None,
+) -> None:
+    slim_web(payload / "apps" / "web", npm, env, npm_platform)
+    node_include = payload / "runtime" / "node" / "include"
+    if node_include.exists():
+        shutil.rmtree(node_include)
+
+
 def install_python_packages(python_bin: Path, payload: Path) -> None:
     subprocess.check_call([str(python_bin), "-m", "pip", "install", "--upgrade", "pip"])
     subprocess.check_call(
@@ -201,6 +235,7 @@ def build_mac() -> Path:
     env["PATH"] = f"{payload / 'runtime' / 'node' / 'bin'}:{env.get('PATH', '')}"
     subprocess.check_call([str(npm), "ci"], cwd=payload / "apps" / "web", env=env)
     subprocess.check_call([str(npm), "run", "build"], cwd=payload / "apps" / "web", env=env)
+    slim_payload(payload, str(npm), env)
 
     app_dir = DIST / "BiTV.app"
     write_mac_app(app_dir, payload)
@@ -281,8 +316,8 @@ def _host_npm() -> str | None:
 def _prepare_windows_web(folder: Path) -> None:
     npm = _host_npm()
     web = folder / "apps" / "web"
+    env = os.environ.copy()
     if npm:
-        env = os.environ.copy()
         env["PATH"] = f"{Path(npm).parent}:{env.get('PATH', '')}"
         subprocess.check_call([npm, "ci", "--os=win32", "--cpu=x64"], cwd=web, env=env)
     mac_build = DIST / "BiTV.app" / "Contents" / "Resources" / "payload" / "apps" / "web" / ".next"
@@ -291,6 +326,7 @@ def _prepare_windows_web(folder: Path) -> None:
         if dest.exists():
             shutil.rmtree(dest)
         shutil.copytree(mac_build, dest)
+    slim_payload(folder, npm, env if npm else None, ("win32", "x64"))
 
 
 def _download_windows_wheels(folder: Path) -> None:
