@@ -130,7 +130,7 @@ export function SourceSettings({
   return (
     <div className="space-y-5">
       <div>
-        <p className="font-semibold">מקור מדויק</p>
+        <p className="font-title font-semibold">מקור מדויק</p>
         <p className="mt-1 text-sm text-[#b3b3b3]">
           אפשר לבחור קובץ מסוים, או לחבר כמה חלקים לפי הסדר. בניגון זה יופיע כסרט אחד ארוך.
         </p>

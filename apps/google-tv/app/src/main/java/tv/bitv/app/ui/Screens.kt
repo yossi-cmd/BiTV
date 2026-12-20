@@ -138,7 +138,7 @@ fun SetupScreen(initialUrl: String, onConnected: (String) -> Unit) {
             value = url,
             onValueChange = { url = it },
             singleLine = true,
-            textStyle = TextStyle(color = Color.White, fontSize = 20.sp, fontFamily = Heebo, textDirection = androidx.compose.ui.text.style.TextDirection.Ltr),
+            textStyle = TextStyle(color = Color.White, fontSize = 20.sp, fontFamily = Ploni, textDirection = androidx.compose.ui.text.style.TextDirection.Ltr),
             cursorBrush = SolidColor(Color.White),
             modifier = Modifier
                 .fillMaxWidth()
@@ -220,7 +220,7 @@ fun HomeScreen(
                                 Modifier.align(Alignment.BottomStart).fillMaxWidth().padding(start = PagePadding, end = PagePadding, bottom = 96.dp),
                                 horizontalAlignment = Alignment.Start,
                             ) {
-                                Text(hero.title, color = Color.White, fontSize = 40.sp, fontWeight = FontWeight.Black, textAlign = TextAlign.Right, modifier = Modifier.fillMaxWidth(0.62f))
+                                Text(hero.title, color = Color.White, fontSize = 40.sp, fontWeight = FontWeight.Black, fontFamily = Almoni, textAlign = TextAlign.Right, modifier = Modifier.fillMaxWidth(0.62f))
                                 Text(
                                     hero.overview.orEmpty(),
                                     color = Soft,
@@ -339,7 +339,7 @@ fun SearchScreen(api: Api, onOpen: (TitleCard) -> Unit, onBack: () -> Unit, onHo
                 value = query,
                 onValueChange = { query = it },
                 singleLine = true,
-                textStyle = TextStyle(color = Color.White, fontSize = 26.sp, fontFamily = Heebo),
+                textStyle = TextStyle(color = Color.White, fontSize = 26.sp, fontFamily = Ploni),
                 cursorBrush = SolidColor(Color.White),
                 decorationBox = { inner ->
                     Box(Modifier.fillMaxWidth().padding(vertical = 12.dp)) {
@@ -470,7 +470,7 @@ fun TitleScreen(
                             Modifier.align(Alignment.BottomStart).fillMaxWidth().padding(start = PagePadding, end = PagePadding, bottom = 56.dp),
                             horizontalAlignment = Alignment.Start,
                         ) {
-                            Text(details.title, color = Color.White, fontSize = 42.sp, fontWeight = FontWeight.Black, textAlign = TextAlign.Right, modifier = Modifier.fillMaxWidth(0.62f))
+                            Text(details.title, color = Color.White, fontSize = 42.sp, fontWeight = FontWeight.Black, fontFamily = Almoni, textAlign = TextAlign.Right, modifier = Modifier.fillMaxWidth(0.62f))
                             Text(
                                 details.overview.orEmpty(),
                                 color = Soft,
@@ -535,7 +535,7 @@ fun TitleScreen(
                 }
                 if (details.cast.isNotEmpty()) {
                     item {
-                        Text("שחקנים", color = Color.White, fontSize = 18.sp, fontWeight = FontWeight.SemiBold, modifier = Modifier.padding(horizontal = PagePadding, vertical = 10.dp))
+                        Text("שחקנים", color = Color.White, fontSize = 18.sp, fontWeight = FontWeight.SemiBold, fontFamily = Almoni, modifier = Modifier.padding(horizontal = PagePadding, vertical = 10.dp))
                         LazyRow(
                             contentPadding = PaddingValues(horizontal = PagePadding, vertical = 8.dp),
                             horizontalArrangement = Arrangement.spacedBy(10.dp),
@@ -646,7 +646,7 @@ fun SeasonScreen(
                             FocusSurface(onClick = onBack, focusRequester = if (firstPlayable == null) playFocus else null) {
                                 Text(seasonData.show.title, color = Color(0xFFD0D0D0), fontSize = 14.sp, modifier = Modifier.padding(4.dp))
                             }
-                            Text("עונה $season", color = Color.White, fontSize = 36.sp, fontWeight = FontWeight.Black, modifier = Modifier.padding(top = 6.dp))
+                            Text("עונה $season", color = Color.White, fontSize = 36.sp, fontWeight = FontWeight.Black, fontFamily = Almoni, modifier = Modifier.padding(top = 6.dp))
                             LazyRow(Modifier.padding(top = 14.dp), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                                 items(seasonData.show.seasons) { item ->
                                     SecondaryButton("${item.seasonNumber}", selected = item.seasonNumber == season) { onSeason(item.seasonNumber) }
@@ -680,7 +680,7 @@ fun SeasonScreen(
                                 }
                             }
                             Column(Modifier.weight(1f).padding(horizontal = 14.dp)) {
-                                Text(episode.name, color = Color.White, fontWeight = FontWeight.SemiBold)
+                                Text(episode.name, color = Color.White, fontWeight = FontWeight.SemiBold, fontFamily = Almoni)
                                 episode.overview?.let {
                                     Text(it, color = Muted, fontSize = 14.sp, maxLines = 2, overflow = TextOverflow.Ellipsis, modifier = Modifier.padding(top = 4.dp))
                                 }
@@ -765,13 +765,13 @@ fun PersonScreen(
                         contentScale = ContentScale.Crop,
                     )
                     Column(Modifier.padding(start = 24.dp).weight(1f)) {
-                        Text(details.name, color = Color.White, fontSize = 34.sp, fontWeight = FontWeight.Black)
+                        Text(details.name, color = Color.White, fontSize = 34.sp, fontWeight = FontWeight.Black, fontFamily = Almoni)
                         details.biography?.let {
                             Text(it, color = Color(0xFFD0D0D0), fontSize = 14.sp, lineHeight = 24.sp, modifier = Modifier.padding(top = 12.dp))
                         }
                     }
                 }
-                Text("שיחק/ה גם ב", color = Color.White, fontSize = 18.sp, fontWeight = FontWeight.SemiBold, modifier = Modifier.padding(horizontal = PagePadding, vertical = 12.dp))
+                Text("שיחק/ה גם ב", color = Color.White, fontSize = 18.sp, fontWeight = FontWeight.SemiBold, fontFamily = Almoni, modifier = Modifier.padding(horizontal = PagePadding, vertical = 12.dp))
             }
             item {
                 LazyRow(

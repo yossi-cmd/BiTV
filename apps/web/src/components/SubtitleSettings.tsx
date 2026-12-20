@@ -158,7 +158,7 @@ export function SubtitleSettings({
     <div className={`space-y-5 ${compact ? "" : "max-w-xl"}`}>
       <div className="flex items-center justify-between gap-4">
         <div>
-          <p className="font-semibold">כתוביות</p>
+          <p className="font-title font-semibold">כתוביות</p>
           <p className="text-sm text-[#b3b3b3]">
             {playbackScope ? "אפשר לכבות אם הטקסט כבר מוטמע בווידאו." : "חל על הסדרה או הסרט, אלא אם שינית פרק."}
           </p>

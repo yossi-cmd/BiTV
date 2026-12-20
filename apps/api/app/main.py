@@ -10,6 +10,7 @@ from fastapi.responses import FileResponse, PlainTextResponse, StreamingResponse
 from pydantic import BaseModel, Field
 
 from .ai_matcher import FileMatcher
+from .apk_info import apk_version
 from .catalog import CatalogService
 from .config import ROOT, load_settings
 from .db import (
@@ -89,26 +90,12 @@ async def health() -> dict[str, Any]:
 
 def _tv_release() -> dict[str, Any] | None:
     apk = _tv_apk_file()
-    metadata = TV_APK_DIR / "output-metadata.json"
     if apk is None:
         return None
-    if not metadata.exists():
-        return {
-            "available": True,
-            "version_code": 1,
-            "version_name": "1.0",
-            "size": apk.stat().st_size,
-            "apk_path": "/api/app/tv.apk",
-        }
-    try:
-        payload = json.loads(metadata.read_text(encoding="utf-8"))
-        element = (payload.get("elements") or [{}])[0]
-        version_code = int(element.get("versionCode") or 0)
-        version_name = str(element.get("versionName") or "")
-    except (OSError, ValueError, TypeError, IndexError):
+    parsed = apk_version(apk)
+    if parsed is None:
         return None
-    if version_code <= 0:
-        return None
+    version_code, version_name = parsed
     return {
         "available": True,
         "version_code": version_code,

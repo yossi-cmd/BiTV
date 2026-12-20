@@ -42,15 +42,27 @@ val Soft = Color(0xFFE5E5E5)
 val ErrorText = Color(0xFFF0C9C9)
 val SecondaryFill = Color.White.copy(alpha = 0.16f)
 
-val Heebo = FontFamily(
-    Font(R.font.heebo_regular, FontWeight.Normal),
-    Font(R.font.heebo_medium, FontWeight.Medium),
-    Font(R.font.heebo_semibold, FontWeight.SemiBold),
-    Font(R.font.heebo_bold, FontWeight.Bold),
-    Font(R.font.heebo_black, FontWeight.Black),
+val Ploni = FontFamily(
+    Font(R.font.ploni_ultralight, FontWeight.ExtraLight),
+    Font(R.font.ploni_light, FontWeight.Light),
+    Font(R.font.ploni_regular, FontWeight.Normal),
+    Font(R.font.ploni_medium, FontWeight.Medium),
+    Font(R.font.ploni_demibold, FontWeight.SemiBold),
+    Font(R.font.ploni_bold, FontWeight.Bold),
+    Font(R.font.ploni_ultrabold, FontWeight.ExtraBold),
+    Font(R.font.ploni_black, FontWeight.Black),
 )
 
-private val BaseText = TextStyle(fontFamily = Heebo, color = Color.White, fontSize = 16.sp)
+val Almoni = FontFamily(
+    Font(R.font.almoni_regular, FontWeight.Normal),
+    Font(R.font.almoni_medium, FontWeight.Medium),
+    Font(R.font.almoni_demibold, FontWeight.SemiBold),
+    Font(R.font.almoni_bold, FontWeight.Bold),
+    Font(R.font.almoni_ultrabold, FontWeight.ExtraBold),
+    Font(R.font.almoni_black, FontWeight.Black),
+)
+
+private val BaseText = TextStyle(fontFamily = Ploni, color = Color.White, fontSize = 16.sp)
 
 private val BiTvTypography = Typography(
     displayLarge = BaseText,

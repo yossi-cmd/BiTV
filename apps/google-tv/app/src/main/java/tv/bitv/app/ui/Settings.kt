@@ -142,7 +142,7 @@ fun SourceSettings(
     LaunchedEffect(mediaType, tmdbId, season, episode) { load(null) }
 
     Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
-        Text("מקור מדויק", color = Color.White, fontWeight = FontWeight.SemiBold, fontSize = 17.sp)
+        Text("מקור מדויק", color = Color.White, fontWeight = FontWeight.SemiBold, fontFamily = Almoni, fontSize = 17.sp)
         Text(
             "אפשר לבחור קובץ מסוים, או לחבר כמה חלקים לפי הסדר. בניגון זה יופיע כסרט אחד ארוך.",
             color = Muted,
@@ -233,7 +233,7 @@ fun SourceSettings(
                 value = query,
                 onValueChange = { query = it },
                 singleLine = true,
-                textStyle = TextStyle(color = Color.White, fontSize = 15.sp, fontFamily = Heebo),
+                textStyle = TextStyle(color = Color.White, fontSize = 15.sp, fontFamily = Ploni),
                 cursorBrush = SolidColor(Color.White),
                 decorationBox = { inner ->
                     androidx.compose.foundation.layout.Box {
@@ -382,7 +382,7 @@ fun SubtitleSettings(
     Column(verticalArrangement = Arrangement.spacedBy(if (compact) 12.dp else 18.dp)) {
         Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
             Column(Modifier.weight(1f)) {
-                Text("כתוביות", color = Color.White, fontWeight = FontWeight.SemiBold, fontSize = 17.sp)
+                Text("כתוביות", color = Color.White, fontWeight = FontWeight.SemiBold, fontFamily = Almoni, fontSize = 17.sp)
                 Text(
                     if (playbackScope) "אפשר לכבות אם הטקסט כבר מוטמע בווידאו." else "חל על הסדרה או הסרט, אלא אם שינית פרק.",
                     color = Muted,

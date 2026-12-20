@@ -176,6 +176,7 @@ fun MediaRow(title: String, items: List<TitleCard>, onOpen: (TitleCard) -> Unit)
             color = Color.White,
             fontSize = 19.sp,
             fontWeight = FontWeight.SemiBold,
+            fontFamily = Almoni,
             modifier = Modifier.padding(horizontal = PagePadding),
         )
         LazyRow(

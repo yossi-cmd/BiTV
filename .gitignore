@@ -27,6 +27,9 @@ dist/
 dist-release/
 packaging/cache/
 releases/*.apk
+apps/web/src/fonts/
+apps/desktop/bitv_desktop/static/fonts/
+apps/google-tv/app/src/main/res/font/*.otf
 apps/google-tv/.gradle/
 apps/google-tv/app/build/
 apps/google-tv/local.properties

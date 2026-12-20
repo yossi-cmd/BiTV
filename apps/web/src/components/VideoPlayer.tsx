@@ -581,7 +581,7 @@ export function VideoPlayer({
       {settingsOpen && mediaType && tmdbId ? (
         <div className="absolute bottom-24 end-4 z-30 w-[min(92vw,360px)] rounded-md bg-[#181818]/95 p-4 shadow-2xl md:end-8">
           <div className="mb-4 flex items-center justify-between">
-            <p className="font-semibold">הגדרות כתוביות</p>
+            <p className="font-title font-semibold">הגדרות כתוביות</p>
             <button
               type="button"
               onClick={() => setSettingsOpen(false)}

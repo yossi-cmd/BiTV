@@ -1,3 +1,102 @@
+@font-face {
+  font-family: "Ploni";
+  src: url("/static/fonts/ploni-ultralight-aaa.woff2") format("woff2");
+  font-weight: 200;
+  font-style: normal;
+  font-display: swap;
+}
+@font-face {
+  font-family: "Ploni";
+  src: url("/static/fonts/ploni-light-aaa.woff2") format("woff2");
+  font-weight: 300;
+  font-style: normal;
+  font-display: swap;
+}
+@font-face {
+  font-family: "Ploni";
+  src: url("/static/fonts/ploni-regular-aaa.woff2") format("woff2");
+  font-weight: 400;
+  font-style: normal;
+  font-display: swap;
+}
+@font-face {
+  font-family: "Ploni";
+  src: url("/static/fonts/ploni-medium-aaa.woff2") format("woff2");
+  font-weight: 500;
+  font-style: normal;
+  font-display: swap;
+}
+@font-face {
+  font-family: "Ploni";
+  src: url("/static/fonts/ploni-demibold-aaa.woff2") format("woff2");
+  font-weight: 600;
+  font-style: normal;
+  font-display: swap;
+}
+@font-face {
+  font-family: "Ploni";
+  src: url("/static/fonts/ploni-bold-aaa.woff2") format("woff2");
+  font-weight: 700;
+  font-style: normal;
+  font-display: swap;
+}
+@font-face {
+  font-family: "Ploni";
+  src: url("/static/fonts/ploni-ultrabold-aaa.woff2") format("woff2");
+  font-weight: 800;
+  font-style: normal;
+  font-display: swap;
+}
+@font-face {
+  font-family: "Ploni";
+  src: url("/static/fonts/ploni-black-aaa.woff2") format("woff2");
+  font-weight: 900;
+  font-style: normal;
+  font-display: swap;
+}
+@font-face {
+  font-family: "Almoni";
+  src: url("/static/fonts/almoni-regular-aaa.woff2") format("woff2");
+  font-weight: 400;
+  font-style: normal;
+  font-display: swap;
+}
+@font-face {
+  font-family: "Almoni";
+  src: url("/static/fonts/almoni-medium-aaa.woff2") format("woff2");
+  font-weight: 500;
+  font-style: normal;
+  font-display: swap;
+}
+@font-face {
+  font-family: "Almoni";
+  src: url("/static/fonts/almoni-demibold-aaa.woff2") format("woff2");
+  font-weight: 600;
+  font-style: normal;
+  font-display: swap;
+}
+@font-face {
+  font-family: "Almoni";
+  src: url("/static/fonts/almoni-bold-aaa.woff2") format("woff2");
+  font-weight: 700;
+  font-style: normal;
+  font-display: swap;
+}
+@font-face {
+  font-family: "Almoni";
+  src: url("/static/fonts/almoni-ultrabold-aaa.woff2") format("woff2");
+  font-weight: 800;
+  font-style: normal;
+  font-display: swap;
+}
+@font-face {
+  font-family: "Almoni";
+  src: url("/static/fonts/almoni-black-aaa.woff2") format("woff2");
+  font-weight: 900;
+  font-style: normal;
+  font-display: swap;
+}
+
 :root {
   --bg: #141414;
   --panel: #1c1c1c;
@@ -14,7 +113,7 @@ html, body {
   min-height: 100%;
   background: var(--bg);
   color: #fff;
-  font-family: "Heebo", sans-serif;
+  font-family: "Ploni", sans-serif;
 }
 
 .app {
@@ -73,6 +172,7 @@ main { padding: 28px 32px 40px; }
 }
 
 h1, h2, h3, p { margin: 0; }
+h1, h2, h3 { font-family: "Almoni", sans-serif; }
 h1 { font-size: 32px; }
 h2 { font-size: 22px; margin-bottom: 8px; }
 .topbar p, .panel p, .hint, .card p, .steps { color: var(--muted); }

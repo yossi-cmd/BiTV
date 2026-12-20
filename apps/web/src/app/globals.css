@@ -12,7 +12,8 @@
 @theme inline {
   --color-background: var(--bg);
   --color-foreground: var(--text);
-  --font-sans: var(--font-heebo);
+  --font-sans: var(--font-ploni);
+  --font-display: var(--font-almoni);
 }
 
 * {
@@ -28,7 +29,17 @@ body {
 
 body {
   margin: 0;
-  font-family: var(--font-heebo), "Heebo", sans-serif;
+  font-family: var(--font-ploni), "Ploni", sans-serif;
+}
+
+h1,
+h2,
+h3,
+h4,
+h5,
+h6,
+.font-title {
+  font-family: var(--font-almoni), "Almoni", sans-serif;
 }
 
 a {
@@ -81,6 +92,7 @@ textarea {
 .player-shell video::cue {
   background: rgba(0, 0, 0, 0.55);
   color: #ffffff;
+  font-family: var(--font-ploni), "Ploni", sans-serif;
   font-size: var(--cue-size, 1.15rem);
   unicode-bidi: isolate;
 }

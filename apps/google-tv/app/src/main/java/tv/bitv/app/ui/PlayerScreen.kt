@@ -449,7 +449,7 @@ fun PlayerScreen(
                     .verticalScroll(rememberScrollState()),
             ) {
                 Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
-                    Text("הגדרות כתוביות", color = Color.White, fontWeight = FontWeight.SemiBold, modifier = Modifier.weight(1f))
+                    Text("הגדרות כתוביות", color = Color.White, fontWeight = FontWeight.SemiBold, fontFamily = Almoni, modifier = Modifier.weight(1f))
                     FocusSurface(onClick = { settingsOpen = false }) {
                         Text("סגור", color = Muted, modifier = Modifier.padding(6.dp))
                     }
