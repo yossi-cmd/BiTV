@@ -11,7 +11,8 @@ import java.util.concurrent.TimeUnit
 class Api(private val baseUrl: String) {
     private val client = OkHttpClient.Builder()
         .connectTimeout(20, TimeUnit.SECONDS)
-        .readTimeout(120, TimeUnit.SECONDS)
+        .readTimeout(180, TimeUnit.SECONDS)
+        .callTimeout(180, TimeUnit.SECONDS)
         .build()
 
     fun health(): JSONObject = get("/api/health")

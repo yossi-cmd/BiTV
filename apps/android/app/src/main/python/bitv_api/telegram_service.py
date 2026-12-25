@@ -37,6 +37,7 @@ class TelegramService:
         self.auth = auth
         self._sources: list[SourceInfo] | None = None
         self._lock = asyncio.Lock()
+        self._search_lock = asyncio.Semaphore(2)
 
     @property
     def client(self) -> TelegramClient | None:
@@ -148,19 +149,24 @@ class TelegramService:
         hits: list[dict[str, Any]] = []
         filters = [InputMessagesFilterDocument(), InputMessagesFilterVideo(), None]
         seen: set[int] = set()
-        for flt in filters:
-            try:
-                async for message in self.client.iter_messages(
-                    source.entity, search=query, filter=flt, limit=limit
-                ):
-                    if message.id in seen:
-                        continue
-                    hit = self._hit(source, message)
-                    if hit:
-                        seen.add(message.id)
-                        hits.append(hit)
-            except FloodWaitError as exc:
-                await asyncio.sleep(exc.seconds + 1)
+        async with self._search_lock:
+            for flt in filters:
+                for attempt in range(3):
+                    try:
+                        async for message in self.client.iter_messages(
+                            source.entity, search=query, filter=flt, limit=limit
+                        ):
+                            if message.id in seen:
+                                continue
+                            hit = self._hit(source, message)
+                            if hit:
+                                seen.add(message.id)
+                                hits.append(hit)
+                        break
+                    except FloodWaitError as exc:
+                        if attempt == 2:
+                            raise
+                        await asyncio.sleep(min(int(exc.seconds), 20) + 1)
         return hits
 
     def _score(self, hit: dict[str, Any], titles: list[str], year: int | None, season: int | None, episode: int | None) -> int:

@@ -206,33 +206,37 @@ fun TitleScreen(
     LaunchedEffect(tmdbId, reload) {
         sourcesLoading = true
         sourcesError = null
+        val detailsResult = withContext(Dispatchers.IO) { runCatching { api.title(mediaType, tmdbId) } }
+        val details = detailsResult.getOrElse {
+            error = it.message ?: "לא הצלחנו לטעון את הכותר."
+            sourcesLoading = false
+            return@LaunchedEffect
+        }
+        title = details
         val result = withContext(Dispatchers.IO) {
             runCatching {
-                val details = api.title(mediaType, tmdbId)
-                title = details
                 if (mediaType == "tv") {
                     val next = api.nextEpisode(tmdbId)
-                    nextSeason = next.season
-                    nextEpisode = next.episode
-                    nextStarted = next.started
-                    api.sources("tv", tmdbId, next.season, next.episode)
+                    Triple(next.season, next.episode, next.started) to api.sources("tv", tmdbId, next.season, next.episode)
                 } else {
-                    api.sources("movie", tmdbId)
+                    Triple(0, 0, false) to api.sources("movie", tmdbId)
                 }
             }
         }
-        result.onSuccess { payload ->
+        result.onSuccess { (next, payload) ->
+            nextSeason = next.first
+            nextEpisode = next.second
+            nextStarted = next.third
             sources = payload.playable()
             playParts = payload.playParts()
             bound = payload.playback.bound && payload.playback.parts.isNotEmpty()
             status = when {
-                mediaType == "tv" && nextStarted -> "עונה $nextSeason פרק $nextEpisode"
+                mediaType == "tv" && next.third -> "עונה ${next.first} פרק ${next.second}"
                 mediaType == "tv" -> "פרק 1"
                 else -> "צפה"
             }
             sourcesLoading = false
         }.onFailure {
-            if (title == null) error = it.message ?: "לא הצלחנו לטעון את הכותר."
             sourcesError = it.message ?: "לא נמצא מקור כרגע."
             sourcesLoading = false
         }
@@ -361,16 +365,21 @@ fun SeasonScreen(
     LaunchedEffect(season, reload) {
         sourcesLoading = true
         sourcesError = null
-        val result = withContext(Dispatchers.IO) {
+        val seasonResult = withContext(Dispatchers.IO) { runCatching { api.season(tmdbId, season) } }
+        val seasonData = seasonResult.getOrElse {
+            sourcesError = it.message ?: "לא הצלחנו לטעון את העונה."
+            sourcesLoading = false
+            return@LaunchedEffect
+        }
+        data = seasonData
+        val sourcesResult = withContext(Dispatchers.IO) {
             runCatching {
-                val seasonData = api.season(tmdbId, season)
                 val payload = api.sources("tv", tmdbId, season)
                 val bindings = api.seasonBindings(tmdbId, season)
-                Triple(seasonData, payload, bindings)
+                payload to bindings
             }
         }
-        result.onSuccess { (seasonData, payload, bindings) ->
-            data = seasonData
+        sourcesResult.onSuccess { (payload, bindings) ->
             groups = payload.groups.associate { (it.episode ?: 0) to it.qualities.flatMap { quality -> quality.sources } }
             episodePlayback = bindings
             sourcesLoading = false
@@ -380,7 +389,9 @@ fun SeasonScreen(
         }
     }
     val seasonData = data ?: run {
-        Box(Modifier.fillMaxSize(), contentAlignment = Alignment.Center) { Text("טוען...", color = Muted) }
+        Box(Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
+            Text(sourcesError ?: "טוען...", color = if (sourcesError != null) ErrorText else Muted, modifier = Modifier.padding(24.dp))
+        }
         return
     }
     val heroImage = seasonData.posterUrl ?: seasonData.show.backdropUrl

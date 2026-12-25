@@ -62,7 +62,7 @@ class FileMatcher:
     def __init__(self, settings: Settings, conn) -> None:
         self.settings = settings
         self.conn = conn
-        self._client = httpx.AsyncClient(timeout=120.0)
+        self._client = httpx.AsyncClient(timeout=20.0)
 
     async def aclose(self) -> None:
         await self._client.aclose()
@@ -355,7 +355,7 @@ class FileMatcher:
             f"{self.settings.gemini_model}:generateContent"
         )
         last_error: Exception | None = None
-        for attempt in range(4):
+        for attempt in range(2):
             try:
                 response = await self._client.post(
                     url,
@@ -373,7 +373,7 @@ class FileMatcher:
                 return self._parse_json(text)
             except Exception as exc:
                 last_error = exc
-                if attempt == 3:
+                if attempt == 1:
                     break
                 await self._sleep_retry(attempt)
         raise RuntimeError("Gemini classification failed") from last_error

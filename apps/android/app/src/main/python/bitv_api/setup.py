@@ -38,7 +38,14 @@ class TelegramAuth:
         api_id, api_hash = self._require_keys()
         self.settings.telegram_session_path.parent.mkdir(parents=True, exist_ok=True)
         if self.client is None:
-            self.client = TelegramClient(str(self.settings.telegram_session_path), api_id, api_hash)
+            self.client = TelegramClient(
+                str(self.settings.telegram_session_path),
+                api_id,
+                api_hash,
+                timeout=20,
+                request_retries=3,
+                connection_retries=3,
+            )
         if not self.client.is_connected():
             await self.client.connect()
         return self.client

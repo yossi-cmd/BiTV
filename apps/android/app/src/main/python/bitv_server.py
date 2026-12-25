@@ -388,16 +388,10 @@ async def handle_api(method: str, path: str, query: dict[str, str], body: dict[s
     parts = [unquote(part) for part in path.split("/") if part]
 
     if method == "GET" and path == "/api/health":
-        telegram_sources = []
-        try:
-            if rt.telegram.client is not None and rt.settings.telegram_sources and await rt.telegram.client.is_user_authorized():
-                sources = await rt.telegram.ensure_sources()
-                telegram_sources = [
-                    {"key": source.key, "title": source.title, "kind": source.kind, "noforwards": source.noforwards}
-                    for source in sources
-                ]
-        except Exception:
-            telegram_sources = []
+        telegram_sources = [
+            {"key": f"source_{index}", "title": ref, "kind": "source", "noforwards": False}
+            for index, ref in enumerate(rt.settings.telegram_sources, start=1)
+        ]
         provider = await rt.matcher.active_provider()
         setup = public_settings()
         try:
