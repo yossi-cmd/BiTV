@@ -4,6 +4,7 @@ import android.os.Bundle
 import androidx.activity.ComponentActivity
 import androidx.activity.compose.BackHandler
 import androidx.activity.compose.setContent
+import androidx.lifecycle.ViewModelProvider
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -66,21 +67,24 @@ class MainActivity : ComponentActivity() {
         super.onCreate(savedInstanceState)
         setContent {
             BiTvTheme {
-                var screen by remember { mutableStateOf<Screen>(Screen.Boot) }
-                var bootError by remember { mutableStateOf<String?>(null) }
-                var showSplash by remember { mutableStateOf(true) }
+                val session = remember { ViewModelProvider(this@MainActivity)[SessionState::class.java] }
+                var screen by session::screen
+                var bootError by session::bootError
                 val api = remember { Api(BitvApp.BASE_URL) }
                 val scope = rememberCoroutineScope()
 
                 LaunchedEffect(Unit) {
+                    if (session.booted && screen != Screen.Boot) return@LaunchedEffect
                     val ok = withContext(Dispatchers.IO) { BitvApp.awaitReady() }
                     if (!ok) {
                         bootError = BitvApp.bootError ?: "האפליקציה לא הצליחה לעלות."
                         screen = Screen.Boot
                         return@LaunchedEffect
                     }
+                    if (session.booted && screen != Screen.Boot) return@LaunchedEffect
                     val setup = withContext(Dispatchers.IO) { runCatching { api.setup() }.getOrNull() }
                     screen = if (setup?.canWatch == true) Screen.Home else Screen.Setup
+                    session.booted = true
                 }
 
                 if (screen != Screen.Home && screen != Screen.Setup && screen != Screen.Boot && screen !is Screen.Player) {
@@ -157,6 +161,7 @@ class MainActivity : ComponentActivity() {
                         )
                         is Screen.Player -> PlayerScreen(
                             api = api,
+                            session = session,
                             parts = current.parts,
                             mediaType = current.mediaType,
                             tmdbId = current.tmdbId,
@@ -164,6 +169,7 @@ class MainActivity : ComponentActivity() {
                             episode = current.episode,
                             startAt = current.startAt,
                             onBack = {
+                                session.releasePlayer()
                                 screen = if (current.mediaType == "tv") Screen.Season(current.tmdbId, current.season) else Screen.Title("movie", current.tmdbId)
                             },
                             onEnded = {
@@ -174,6 +180,7 @@ class MainActivity : ComponentActivity() {
                                         }
                                     }
                                     if (current.mediaType != "tv") {
+                                        session.releasePlayer()
                                         screen = Screen.Title("movie", current.tmdbId)
                                         return@launch
                                     }
@@ -181,6 +188,7 @@ class MainActivity : ComponentActivity() {
                                         runCatching { api.followingEpisode(current.tmdbId, current.season, current.episode) }.getOrNull()
                                     }
                                     if (next == null || next.seriesCompleted || (next.season == current.season && next.episode == current.episode)) {
+                                        session.releasePlayer()
                                         screen = Screen.Season(current.tmdbId, current.season)
                                         return@launch
                                     }
@@ -188,8 +196,10 @@ class MainActivity : ComponentActivity() {
                                         runCatching { api.sources("tv", current.tmdbId, next.season, next.episode).playParts() }.getOrDefault(emptyList())
                                     }
                                     screen = if (nextParts.isNotEmpty()) {
+                                        session.releasePlayer()
                                         Screen.Player(nextParts, "tv", current.tmdbId, next.season, next.episode)
                                     } else {
+                                        session.releasePlayer()
                                         Screen.Season(current.tmdbId, next.season)
                                     }
                                 }
@@ -212,8 +222,8 @@ class MainActivity : ComponentActivity() {
                         }
                     }
 
-                    if (showSplash) {
-                        BrandSplash(onFinished = { showSplash = false })
+                    if (!session.splashFinished) {
+                        BrandSplash(onFinished = { session.splashFinished = true })
                     }
                 }
             }

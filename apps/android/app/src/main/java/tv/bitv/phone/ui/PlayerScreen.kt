@@ -52,6 +52,7 @@ import androidx.media3.ui.PlayerView
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.withContext
+import tv.bitv.phone.SessionState
 import tv.bitv.phone.data.Api
 import tv.bitv.phone.data.Prefs
 import tv.bitv.phone.data.SourceHit
@@ -101,6 +102,7 @@ private fun seekOverall(player: ExoPlayer, targetSeconds: Double) {
 @Composable
 fun PlayerScreen(
     api: Api,
+    session: SessionState,
     parts: List<SourceHit>,
     mediaType: String,
     tmdbId: Int,
@@ -127,7 +129,8 @@ fun PlayerScreen(
     var lastInteraction by remember { mutableStateOf(System.currentTimeMillis()) }
     var appliedKey by remember { mutableStateOf("") }
     val endedCallback = rememberUpdatedState(onEnded)
-    val player = remember { ExoPlayer.Builder(context).build().apply { playWhenReady = true } }
+    val playbackKey = parts.joinToString { "${it.sourceKey}:${it.messageId}" }
+    val player = remember { session.player(context) }
 
     fun reveal() {
         controlsVisible = true
@@ -138,7 +141,9 @@ fun PlayerScreen(
         activity?.window?.addFlags(WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON)
         onDispose {
             activity?.window?.clearFlags(WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON)
-            player.release()
+            if (activity?.isChangingConfigurations != true) {
+                session.releasePlayer()
+            }
         }
     }
 
@@ -168,11 +173,19 @@ fun PlayerScreen(
         onDispose { player.removeListener(listener) }
     }
 
-    LaunchedEffect(parts.joinToString { "${it.sourceKey}:${it.messageId}" }) {
+    LaunchedEffect(playbackKey) {
         enabled = prefs.episodeEnabled(mediaType, tmdbId, season, episode)
+        if (session.playbackAlreadyLoaded(playbackKey)) {
+            prepared = true
+            playing = player.isPlaying
+            current = overallPosition(player)
+            duration = overallDuration(player)
+            return@LaunchedEffect
+        }
         player.setMediaItems(parts.map { MediaItem.fromUri(api.playbackUrl(it)) })
         player.prepare()
         if (startAt > 5) seekOverall(player, startAt)
+        session.markPlayback(playbackKey)
         prepared = true
         reveal()
     }
@@ -319,8 +332,10 @@ fun PlayerScreen(
                 }
             },
             update = { view ->
+                if (view.player !== player) view.player = player
                 view.subtitleView?.setFixedTextSize(android.util.TypedValue.COMPLEX_UNIT_SP, cueSize)
             },
+            onRelease = { view -> view.player = null },
             modifier = Modifier.fillMaxSize(),
         )
 
