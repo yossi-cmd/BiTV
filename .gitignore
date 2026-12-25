@@ -34,5 +34,10 @@ apps/google-tv/.gradle/
 apps/google-tv/app/build/
 apps/google-tv/local.properties
 apps/google-tv/build/
+apps/android/.gradle/
+apps/android/app/build/
+apps/android/local.properties
+apps/android/build/
+apps/android/.cxx/
 *.log
 .DS_Store
