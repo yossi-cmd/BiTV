@@ -9,7 +9,7 @@
 - במק: `BiTV-mac.zip`, ואז פתח את `BiTV.app`
 - בווינדוס: `BiTV-Windows.zip`, ואז פתח את `BiTV.bat`
 - לטלוויזיה: `BiTV-TV.apk`
-- לטלפון אנדרואיד: בונים מתוך `apps/android`
+- לטלפון אנדרואיד: `releases/BiTV-Android.apk`
 
 אין צורך להתקין מראש Python או Node.js. האפליקציה כוללת אותם בפנים.
 
@@ -68,14 +68,16 @@ npm run start -- --hostname 0.0.0.0 --port 3000
 
 ## טלפון אנדרואיד
 
-האפליקציה ב-`apps/android` רצה בלי מחשב. בונים אותה כך:
+מורידים את `releases/BiTV-Android.apk` מהמאגר ומתקינים בטלפון. הקובץ מתאים לטלפונים עם מעבד arm64.
+
+אחרי ההתקנה נכנסים להגדרות, ממלאים מפתחות, מתחברים לטלגרם ובוחרים קבוצות וערוצים.
+
+לבנייה מחדש:
 
 ```bash
 cd apps/android
-./gradlew assembleDebug
+./gradlew assembleDebug -PbitvAbis=arm64-v8a
 ```
-
-אחרי ההתקנה נכנסים להגדרות, ממלאים מפתחות, מתחברים לטלגרם ובוחרים קבוצות וערוצים.
 
 ## חיפוש וכתוביות
 

@@ -16,7 +16,13 @@ android {
         versionCode = 1
         versionName = "1.0"
         ndk {
-            abiFilters += listOf("arm64-v8a", "x86_64")
+            // -PbitvAbis=arm64-v8a builds a smaller phone APK.
+            val abis = (findProperty("bitvAbis") as String?)
+                ?.split(",")
+                ?.map { it.trim() }
+                ?.filter { it.isNotEmpty() }
+                ?: listOf("arm64-v8a", "x86_64")
+            abiFilters += abis
         }
     }
 

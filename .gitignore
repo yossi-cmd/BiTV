@@ -27,6 +27,7 @@ dist/
 dist-release/
 packaging/cache/
 releases/*.apk
+!releases/BiTV-Android.apk
 apps/web/src/fonts/
 apps/desktop/bitv_desktop/static/fonts/
 apps/google-tv/app/src/main/res/font/*.otf

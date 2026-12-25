@@ -2,14 +2,18 @@
 
 אפליקציה עצמאית. היא מריצה בתוך הטלפון את אותו מנוע חיפוש, מטא-דאטה וניגון של BiTV, בלי מחשב ובלי שרת ברשת.
 
+## הורדה
+
+קובץ ההתקנה לטלפון נמצא במאגר: `releases/BiTV-Android.apk`. הוא מיועד לטלפונים עם מעבד arm64.
+
 ## בנייה
 
 ```bash
 cd apps/android
-./gradlew assembleDebug
+./gradlew assembleDebug -PbitvAbis=arm64-v8a
 ```
 
-הקובץ נוצר בנתיב `app/build/outputs/apk/debug/app-debug.apk`.
+הקובץ נוצר בנתיב `app/build/outputs/apk/debug/app-debug.apk`. בלי `bitvAbis` הבנייה כוללת גם x86_64 לאמולטור.
 
 לבנייה צריך Android SDK ו-Python 3.12 במחשב. החבילה `pyaes` נארזת כקובץ wheel מקומי, כי Chaquopy לא מתקין אותה ישירות מ-PyPI.
 
