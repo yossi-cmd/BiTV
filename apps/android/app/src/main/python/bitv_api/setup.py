@@ -29,6 +29,11 @@ class TelegramAuth:
             raise RuntimeError("חסרים TELEGRAM_API_ID או TELEGRAM_API_HASH")
         return self.settings.telegram_api_id, self.settings.telegram_api_hash
 
+    async def ensure_client(self) -> TelegramClient | None:
+        if not self.settings.telegram_api_id or not self.settings.telegram_api_hash:
+            return None
+        return await self.client_for_auth()
+
     async def client_for_auth(self) -> TelegramClient:
         api_id, api_hash = self._require_keys()
         self.settings.telegram_session_path.parent.mkdir(parents=True, exist_ok=True)
@@ -37,6 +42,13 @@ class TelegramAuth:
         if not self.client.is_connected():
             await self.client.connect()
         return self.client
+
+    async def _persist_login(self, client: TelegramClient) -> None:
+        save = getattr(client.session, "save", None)
+        if callable(save):
+            save()
+        if not await client.is_user_authorized():
+            raise RuntimeError("ההתחברות לטלגרם לא נשמרה. נסה שוב")
 
     async def disconnect(self) -> None:
         if self.client is not None:
@@ -113,6 +125,7 @@ class TelegramAuth:
         except PhoneCodeExpiredError as exc:
             raise RuntimeError("קוד ההתחברות פג. שלח קוד חדש") from exc
         me = await client.get_me()
+        await self._persist_login(client)
         self.login_pending = False
         return {
             "ok": True,
@@ -129,6 +142,7 @@ class TelegramAuth:
         client = await self.client_for_auth()
         await client.sign_in(password=password)
         me = await client.get_me()
+        await self._persist_login(client)
         self.login_pending = False
         return {
             "ok": True,

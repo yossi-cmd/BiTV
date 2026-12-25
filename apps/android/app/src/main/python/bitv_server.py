@@ -64,10 +64,10 @@ class Runtime:
         self.conn = connect(self.settings.db_path)
         self.tmdb = TmdbClient(self.settings.tmdb_read_token)
         self.catalog = CatalogService(self.tmdb, self.conn)
-        self.telegram = TelegramService(self.settings)
+        self.auth = TelegramAuth(self.settings)
+        self.telegram = TelegramService(self.settings, self.auth)
         self.matcher = FileMatcher(self.settings, self.conn)
         self.subtitles = SubtitleService(self.settings)
-        self.auth = TelegramAuth(self.settings)
 
     async def start(self) -> None:
         try:
@@ -103,24 +103,11 @@ class Runtime:
             self.settings = load_settings()
             self.tmdb = TmdbClient(self.settings.tmdb_read_token)
             self.catalog = CatalogService(self.tmdb, self.conn)
-            self.telegram = TelegramService(self.settings)
+            self.auth = TelegramAuth(self.settings)
+            self.telegram = TelegramService(self.settings, self.auth)
             self.matcher = FileMatcher(self.settings, self.conn)
             self.subtitles = SubtitleService(self.settings)
-            self.auth.update_settings(self.settings)
             await self.start()
-
-    async def pause_service_client(self) -> None:
-        try:
-            await self.telegram.stop()
-        except Exception:
-            pass
-
-    async def resume_service_client(self) -> None:
-        try:
-            await self.auth.disconnect()
-        except Exception:
-            pass
-        await self.telegram.start()
 
     def require_tmdb(self) -> None:
         if not self.settings.tmdb_read_token:
@@ -131,10 +118,9 @@ class Runtime:
             raise ApiError(400, "חסרים מפתחות טלגרם")
         if not self.settings.telegram_sources:
             raise ApiError(400, "צריך לבחור קבוצות וערוצים")
+        await self.telegram.start()
         if self.telegram.client is None:
             raise ApiError(400, "חסרים מפתחות טלגרם")
-        if not self.telegram.client.is_connected():
-            await self.telegram.start()
         if not await self.telegram.client.is_user_authorized():
             raise ApiError(401, "צריך להתחבר לטלגרם")
 
@@ -418,10 +404,6 @@ async def handle_api(method: str, path: str, query: dict[str, str], body: dict[s
             telegram = await rt.auth.status()
         except Exception:
             telegram = {"authorized": False, "ready": False}
-        try:
-            await rt.resume_service_client()
-        except Exception:
-            pass
         return 200, {
             "ok": True,
             "telegram_sources": telegram_sources,
@@ -438,10 +420,6 @@ async def handle_api(method: str, path: str, query: dict[str, str], body: dict[s
             telegram = await rt.auth.status()
         except Exception as exc:
             telegram = {"authorized": False, "ready": False, "error": str(exc)}
-        try:
-            await rt.resume_service_client()
-        except Exception:
-            pass
         return 200, {"settings": public_settings(), "telegram": telegram}
 
     if method == "PUT" and path == "/api/setup/keys":
@@ -450,11 +428,9 @@ async def handle_api(method: str, path: str, query: dict[str, str], body: dict[s
             save_raw({"TELEGRAM_SOURCES": str(body.get("TELEGRAM_SOURCES") or "")})
         await rt.reload()
         telegram = await rt.auth.status()
-        await rt.resume_service_client()
         return 200, {"ok": True, "settings": public_settings(), "telegram": telegram}
 
     if method == "POST" and path == "/api/setup/telegram/phone":
-        await rt.pause_service_client()
         try:
             return 200, await rt.auth.send_code(str(body.get("phone") or ""))
         except RuntimeError as exc:
@@ -465,8 +441,6 @@ async def handle_api(method: str, path: str, query: dict[str, str], body: dict[s
             result = await rt.auth.submit_code(str(body.get("code") or ""))
         except RuntimeError as exc:
             raise ApiError(400, str(exc)) from exc
-        if result.get("authorized"):
-            await rt.resume_service_client()
         return 200, result
 
     if method == "POST" and path == "/api/setup/telegram/password":
@@ -474,24 +448,18 @@ async def handle_api(method: str, path: str, query: dict[str, str], body: dict[s
             result = await rt.auth.submit_password(str(body.get("password") or ""))
         except Exception as exc:
             raise ApiError(400, str(exc)) from exc
-        await rt.resume_service_client()
         return 200, result
 
     if method == "POST" and path == "/api/setup/telegram/logout":
-        await rt.pause_service_client()
         result = await rt.auth.logout()
-        await rt.resume_service_client()
         return 200, result
 
     if method == "GET" and path == "/api/setup/sources":
-        await rt.pause_service_client()
         try:
             items = await rt.auth.list_sources()
         except RuntimeError as exc:
-            await rt.resume_service_client()
             raise ApiError(400, str(exc)) from exc
         selected = set(parse_source_refs(load_raw().get("TELEGRAM_SOURCES", "")))
-        await rt.resume_service_client()
         return 200, {"items": items, "selected": list(selected)}
 
     if method == "PUT" and path == "/api/setup/sources":

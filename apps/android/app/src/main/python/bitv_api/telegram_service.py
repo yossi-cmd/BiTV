@@ -32,33 +32,31 @@ class SourceInfo:
 
 
 class TelegramService:
-    def __init__(self, settings: Settings) -> None:
+    def __init__(self, settings: Settings, auth: Any) -> None:
         self.settings = settings
-        self.client = None
-        if settings.telegram_api_id and settings.telegram_api_hash:
-            self.client = TelegramClient(
-                str(settings.telegram_session_path),
-                settings.telegram_api_id,
-                settings.telegram_api_hash,
-            )
+        self.auth = auth
         self._sources: list[SourceInfo] | None = None
         self._lock = asyncio.Lock()
+
+    @property
+    def client(self) -> TelegramClient | None:
+        return self.auth.client
 
     def reset_sources(self) -> None:
         self._sources = None
 
     async def start(self) -> None:
-        if self.client is None:
+        client = await self.auth.ensure_client()
+        if client is None:
             return
-        await self.client.connect()
-        if not await self.client.is_user_authorized():
+        if not await client.is_user_authorized():
             return
         if self.settings.telegram_sources:
             await self.ensure_sources()
 
     async def stop(self) -> None:
-        if self.client is not None:
-            await self.client.disconnect()
+        # The auth flow owns the single Telegram client and its session file.
+        return
 
     def _kind(self, entity: Any) -> str:
         if isinstance(entity, Channel):
