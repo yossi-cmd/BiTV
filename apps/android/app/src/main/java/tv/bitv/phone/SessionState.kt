@@ -19,6 +19,13 @@ class SessionState : ViewModel() {
     fun player(context: Context): ExoPlayer {
         player?.let { return it }
         return ExoPlayer.Builder(context.applicationContext).build().apply {
+            setAudioAttributes(
+                androidx.media3.common.AudioAttributes.Builder()
+                    .setUsage(androidx.media3.common.C.USAGE_MEDIA)
+                    .setContentType(androidx.media3.common.C.AUDIO_CONTENT_TYPE_MOVIE)
+                    .build(),
+                true,
+            )
             playWhenReady = true
             player = this
         }

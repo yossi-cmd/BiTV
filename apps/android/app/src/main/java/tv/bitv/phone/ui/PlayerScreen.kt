@@ -185,6 +185,7 @@ fun PlayerScreen(
         player.setMediaItems(parts.map { MediaItem.fromUri(api.playbackUrl(it)) })
         player.prepare()
         if (startAt > 5) seekOverall(player, startAt)
+        player.play()
         session.markPlayback(playbackKey)
         prepared = true
         reveal()
@@ -239,9 +240,11 @@ fun PlayerScreen(
                     }
                     builder.build()
                 }
+                val resume = player.playWhenReady
                 player.setMediaItems(items, player.currentMediaItemIndex, player.currentPosition)
                 player.prepare()
-                if (!player.playWhenReady) player.pause()
+                player.playWhenReady = resume
+                if (resume) player.play() else player.pause()
                 appliedKey = key
             }
             delay(700)

@@ -131,6 +131,28 @@ def runtime() -> Runtime:
     return RUNTIME
 
 
+def _parse_byte_range(range_header: str, file_size: int) -> tuple[int, int] | None:
+    units, _, range_spec = range_header.partition("=")
+    if units.strip().lower() != "bytes" or file_size <= 0:
+        return None
+    start_str, _, end_str = range_spec.strip().partition("-")
+    try:
+        if not start_str and end_str:
+            suffix = int(end_str)
+            if suffix <= 0:
+                return None
+            start = max(file_size - suffix, 0)
+            end = file_size - 1
+        else:
+            start = int(start_str) if start_str else 0
+            end = int(end_str) if end_str else file_size - 1
+    except ValueError:
+        return None
+    if start < 0 or end < start or start >= file_size:
+        return None
+    return start, min(end, file_size - 1)
+
+
 def _json_body(handler: BaseHTTPRequestHandler) -> dict[str, Any]:
     length = int(handler.headers.get("Content-Length") or 0)
     if length <= 0:
@@ -946,15 +968,13 @@ async def handle_api(method: str, path: str, query: dict[str, str], body: dict[s
             "Cache-Control": "no-store",
         }
         if range_header and file_size:
-            units, _, range_spec = range_header.partition("=")
-            if units == "bytes":
-                start_str, _, end_str = range_spec.partition("-")
-                start = int(start_str) if start_str else 0
-                end = int(end_str) if end_str else file_size - 1
-                end = min(end, file_size - 1)
-                status_code = 206
-                headers["Content-Range"] = f"bytes {start}-{end}/{file_size}"
-                headers["Content-Length"] = str(end - start + 1)
+            parsed_range = _parse_byte_range(range_header, file_size)
+            if parsed_range is None:
+                raise ApiError(416, "Invalid range")
+            start, end = parsed_range
+            status_code = 206
+            headers["Content-Range"] = f"bytes {start}-{end}/{file_size}"
+            headers["Content-Length"] = str(end - start + 1)
         elif file_size:
             headers["Content-Length"] = str(file_size)
         return ("stream", status_code, headers, message, start, end)
@@ -1031,6 +1051,16 @@ class BitvHandler(BaseHTTPRequestHandler):
         self.end_headers()
         chunks: queue.Queue[bytes | None] = queue.Queue(maxsize=8)
 
+        async def enqueue(item: bytes | None) -> None:
+            # A blocking put would freeze the asyncio loop, and ExoPlayer opens a
+            # second range request while the first stream is still connected.
+            while True:
+                try:
+                    chunks.put_nowait(item)
+                    return
+                except queue.Full:
+                    await asyncio.sleep(0.01)
+
         async def produce() -> None:
             sent = 0
             try:
@@ -1042,19 +1072,25 @@ class BitvHandler(BaseHTTPRequestHandler):
                         if len(chunk) > remaining:
                             chunk = chunk[:remaining]
                     sent += len(chunk)
-                    chunks.put(chunk)
+                    await enqueue(chunk)
                     if end is not None and sent >= (end - start + 1):
                         break
             finally:
-                chunks.put(None)
+                await enqueue(None)
 
         future = asyncio.run_coroutine_threadsafe(produce(), LOOP)
         try:
             while True:
-                chunk = chunks.get()
+                try:
+                    chunk = chunks.get(timeout=1)
+                except queue.Empty:
+                    if future.done():
+                        break
+                    continue
                 if chunk is None:
                     break
                 self.wfile.write(chunk)
+                self.wfile.flush()
         except BrokenPipeError:
             future.cancel()
         finally:
