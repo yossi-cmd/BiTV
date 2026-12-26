@@ -15,6 +15,11 @@ import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.filled.Home
+import androidx.compose.material.icons.filled.Search
+import androidx.compose.material.icons.filled.Settings
+import androidx.compose.material3.Icon
 import androidx.compose.material3.Text
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
@@ -238,8 +243,8 @@ class MainActivity : ComponentActivity() {
                                 label = "בית",
                                 onClick = { screen = Screen.Home },
                             ) {
-                                androidx.compose.material3.Icon(
-                                    imageVector = androidx.compose.material.icons.Icons.Filled.Home,
+                                Icon(
+                                    imageVector = Icons.Filled.Home,
                                     contentDescription = "בית",
                                     tint = if (screen == Screen.Home) Color.White else Color.White.copy(alpha = 0.62f),
                                 )
@@ -249,8 +254,8 @@ class MainActivity : ComponentActivity() {
                                 label = "חיפוש",
                                 onClick = { screen = Screen.Search },
                             ) {
-                                androidx.compose.material3.Icon(
-                                    imageVector = androidx.compose.material.icons.Icons.Filled.Search,
+                                Icon(
+                                    imageVector = Icons.Filled.Search,
                                     contentDescription = "חיפוש",
                                     tint = if (screen == Screen.Search) Color.White else Color.White.copy(alpha = 0.62f),
                                 )
@@ -260,8 +265,8 @@ class MainActivity : ComponentActivity() {
                                 label = "הגדרות",
                                 onClick = { screen = Screen.Setup },
                             ) {
-                                androidx.compose.material3.Icon(
-                                    imageVector = androidx.compose.material.icons.Icons.Filled.Settings,
+                                Icon(
+                                    imageVector = Icons.Filled.Settings,
                                     contentDescription = "הגדרות",
                                     tint = if (screen == Screen.Setup) Color.White else Color.White.copy(alpha = 0.62f),
                                 )
