@@ -6,6 +6,7 @@ import android.view.WindowManager
 import androidx.activity.compose.BackHandler
 import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.background
+import androidx.compose.foundation.clickable
 import androidx.compose.foundation.gestures.detectTapGestures
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -16,11 +17,14 @@ import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
@@ -37,7 +41,9 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.StrokeCap
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.platform.LocalLayoutDirection
 import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.unit.LayoutDirection
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.compose.ui.viewinterop.AndroidView
@@ -128,6 +134,8 @@ fun PlayerScreen(
     var prepared by remember { mutableStateOf(false) }
     var lastInteraction by remember { mutableStateOf(System.currentTimeMillis()) }
     var appliedKey by remember { mutableStateOf("") }
+    var buffering by remember { mutableStateOf(true) }
+    var seekHint by remember { mutableStateOf<String?>(null) }
     val endedCallback = rememberUpdatedState(onEnded)
     val playbackKey = parts.joinToString { "${it.sourceKey}:${it.messageId}" }
     val player = remember { session.player(context) }
@@ -150,6 +158,7 @@ fun PlayerScreen(
     DisposableEffect(player) {
         val listener = object : Player.Listener {
             override fun onPlaybackStateChanged(playbackState: Int) {
+                buffering = playbackState == Player.STATE_BUFFERING || playbackState == Player.STATE_IDLE
                 if (playbackState == Player.STATE_ENDED) {
                     val total = overallDuration(player)
                     Thread {
@@ -161,6 +170,7 @@ fun PlayerScreen(
 
             override fun onIsPlayingChanged(isPlaying: Boolean) {
                 playing = isPlaying
+                if (isPlaying) buffering = false
                 if (!isPlaying) controlsVisible = true
             }
 
@@ -178,6 +188,7 @@ fun PlayerScreen(
         if (session.playbackAlreadyLoaded(playbackKey)) {
             prepared = true
             playing = player.isPlaying
+            buffering = player.playbackState == Player.STATE_BUFFERING
             current = overallPosition(player)
             duration = overallDuration(player)
             return@LaunchedEffect
@@ -285,6 +296,12 @@ fun PlayerScreen(
         }
     }
 
+    LaunchedEffect(seekHint) {
+        if (seekHint == null) return@LaunchedEffect
+        delay(650)
+        seekHint = null
+    }
+
     LaunchedEffect(controlsVisible, settingsOpen, playing, lastInteraction) {
         if (!controlsVisible || settingsOpen || !playing) return@LaunchedEffect
         delay(2600)
@@ -304,14 +321,7 @@ fun PlayerScreen(
     Box(
         Modifier
             .fillMaxSize()
-            .background(Color.Black)
-            .pointerInput(settingsOpen) {
-                detectTapGestures {
-                    if (settingsOpen) settingsOpen = false
-                    else if (controlsVisible) controlsVisible = false
-                    else reveal()
-                }
-            },
+            .background(Color.Black),
     ) {
         AndroidView(
             factory = {
@@ -345,6 +355,22 @@ fun PlayerScreen(
         Box(
             Modifier
                 .fillMaxSize()
+                .pointerInput(settingsOpen) {
+                    detectTapGestures(
+                        onDoubleTap = { offset ->
+                            if (settingsOpen) return@detectTapGestures
+                            val delta = if (offset.x < size.width / 2f) -10.0 else 10.0
+                            seekOverall(player, overallPosition(player) + delta)
+                            seekHint = if (delta < 0) "10-" else "10+"
+                            reveal()
+                        },
+                        onTap = {
+                            if (settingsOpen) settingsOpen = false
+                            else if (controlsVisible) controlsVisible = false
+                            else reveal()
+                        },
+                    )
+                }
                 .alpha(if (showChrome) 1f else 0f)
                 .background(Brush.verticalGradient(listOf(Color.Black.copy(alpha = 0.35f), Color.Transparent, Color.Black.copy(alpha = 0.8f)))),
         )
@@ -372,20 +398,7 @@ fun PlayerScreen(
             Row(
                 Modifier.fillMaxWidth().padding(top = 8.dp),
                 verticalAlignment = Alignment.CenterVertically,
-                horizontalArrangement = Arrangement.spacedBy(8.dp),
             ) {
-                SecondaryButton(if (playing) "השהה" else "נגן") {
-                    reveal()
-                    if (player.isPlaying) player.pause() else player.play()
-                }
-                SecondaryButton("↺10") {
-                    reveal()
-                    seekOverall(player, overallPosition(player) - 10.0)
-                }
-                SecondaryButton("↻10") {
-                    reveal()
-                    seekOverall(player, overallPosition(player) + 10.0)
-                }
                 Text(
                     "${formatTime(current)} / ${if (duration > 0) formatTime(duration) else "--:--"}",
                     color = Color.White.copy(alpha = 0.85f),
@@ -395,6 +408,49 @@ fun PlayerScreen(
                 SecondaryButton("CC") {
                     reveal()
                     settingsOpen = !settingsOpen
+                }
+            }
+        }
+
+        if (showChrome && !buffering) {
+            CompositionLocalProvider(LocalLayoutDirection provides LayoutDirection.Ltr) {
+                Row(
+                    Modifier.align(Alignment.Center),
+                    verticalAlignment = Alignment.CenterVertically,
+                    horizontalArrangement = Arrangement.spacedBy(28.dp),
+                ) {
+                    PlayerRoundButton("↺10") {
+                        reveal()
+                        seekOverall(player, overallPosition(player) - 10.0)
+                    }
+                    PlayerRoundButton(if (playing) "השהה" else "נגן", large = true) {
+                        reveal()
+                        if (player.isPlaying) player.pause() else player.play()
+                    }
+                    PlayerRoundButton("↻10") {
+                        reveal()
+                        seekOverall(player, overallPosition(player) + 10.0)
+                    }
+                }
+            }
+        }
+
+        if (buffering && !failed) {
+            LoadingWheel(Modifier.align(Alignment.Center))
+        }
+
+        seekHint?.let { hint ->
+            CompositionLocalProvider(LocalLayoutDirection provides LayoutDirection.Ltr) {
+                Box(Modifier.fillMaxSize()) {
+                    Text(
+                        hint,
+                        color = Color.White,
+                        fontSize = 22.sp,
+                        fontWeight = FontWeight.Bold,
+                        modifier = Modifier
+                            .align(if (hint.endsWith("-")) Alignment.CenterStart else Alignment.CenterEnd)
+                            .padding(horizontal = 36.dp),
+                    )
                 }
             }
         }
@@ -448,5 +504,20 @@ fun PlayerScreen(
         } else if (subtitleError != null && enabled && showChrome) {
             Text(subtitleError!!, color = Color(0xFFD8D2C8), fontSize = 14.sp, modifier = Modifier.align(Alignment.BottomCenter).padding(bottom = 110.dp))
         }
+    }
+}
+
+@Composable
+private fun PlayerRoundButton(label: String, large: Boolean = false, onClick: () -> Unit) {
+    val size = if (large) 78.dp else 58.dp
+    Box(
+        Modifier
+            .size(size)
+            .clip(CircleShape)
+            .background(Color.Black.copy(alpha = 0.5f))
+            .clickable(onClick = onClick),
+        contentAlignment = Alignment.Center,
+    ) {
+        Text(label, color = Color.White, fontWeight = FontWeight.SemiBold, fontSize = if (large) 16.sp else 14.sp)
     }
 }

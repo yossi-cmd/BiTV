@@ -12,7 +12,14 @@ import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.filled.Home
+import androidx.compose.material.icons.filled.Search
+import androidx.compose.material.icons.filled.Settings
+import androidx.compose.material3.Icon
 import androidx.compose.material3.Text
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
@@ -102,7 +109,11 @@ class MainActivity : ComponentActivity() {
                 Box(Modifier.fillMaxSize().background(Bg)) {
                     when (val current = screen) {
                         Screen.Boot -> Box(Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
-                            Text(bootError ?: "מפעיל את BiTV...", color = if (bootError != null) ErrorText else Muted, modifier = Modifier.padding(24.dp))
+                            if (bootError != null) {
+                                Text(bootError!!, color = ErrorText, modifier = Modifier.padding(24.dp))
+                            } else {
+                                tv.bitv.phone.ui.LoadingWheel()
+                            }
                         }
                         Screen.Setup -> SetupScreen(api = api, onReady = { screen = Screen.Home })
                         Screen.Home -> HomeScreen(
@@ -208,17 +219,59 @@ class MainActivity : ComponentActivity() {
                     }
 
                     if (screen != Screen.Boot && screen !is Screen.Player) {
+                        Box(
+                            Modifier
+                                .align(Alignment.BottomCenter)
+                                .fillMaxWidth()
+                                .height(112.dp)
+                                .background(
+                                    androidx.compose.ui.graphics.Brush.verticalGradient(
+                                        listOf(Color.Transparent, Color.Black),
+                                    ),
+                                ),
+                        ) {
                         Row(
                             Modifier
                                 .align(Alignment.BottomCenter)
                                 .fillMaxWidth()
-                                .background(Color(0xF2141414))
-                                .padding(horizontal = 12.dp, vertical = 10.dp),
+                                .padding(horizontal = 28.dp, vertical = 14.dp),
                             horizontalArrangement = Arrangement.SpaceEvenly,
+                            verticalAlignment = Alignment.CenterVertically,
                         ) {
-                            SecondaryButton("בית", selected = screen == Screen.Home) { screen = Screen.Home }
-                            SecondaryButton("חיפוש", selected = screen == Screen.Search) { screen = Screen.Search }
-                            SecondaryButton("הגדרות", selected = screen == Screen.Setup) { screen = Screen.Setup }
+                            BottomNavIcon(
+                                selected = screen == Screen.Home,
+                                label = "בית",
+                                onClick = { screen = Screen.Home },
+                            ) {
+                                Icon(
+                                    imageVector = Icons.Filled.Home,
+                                    contentDescription = "בית",
+                                    tint = if (screen == Screen.Home) Color.White else Color.White.copy(alpha = 0.62f),
+                                )
+                            }
+                            BottomNavIcon(
+                                selected = screen == Screen.Search,
+                                label = "חיפוש",
+                                onClick = { screen = Screen.Search },
+                            ) {
+                                Icon(
+                                    imageVector = Icons.Filled.Search,
+                                    contentDescription = "חיפוש",
+                                    tint = if (screen == Screen.Search) Color.White else Color.White.copy(alpha = 0.62f),
+                                )
+                            }
+                            BottomNavIcon(
+                                selected = screen == Screen.Setup,
+                                label = "הגדרות",
+                                onClick = { screen = Screen.Setup },
+                            ) {
+                                Icon(
+                                    imageVector = Icons.Filled.Settings,
+                                    contentDescription = "הגדרות",
+                                    tint = if (screen == Screen.Setup) Color.White else Color.White.copy(alpha = 0.62f),
+                                )
+                            }
+                        }
                         }
                     }
 
@@ -227,6 +280,23 @@ class MainActivity : ComponentActivity() {
                     }
                 }
             }
+        }
+    }
+}
+
+@androidx.compose.runtime.Composable
+private fun BottomNavIcon(
+    selected: Boolean,
+    label: String,
+    onClick: () -> Unit,
+    icon: @androidx.compose.runtime.Composable () -> Unit,
+) {
+    tv.bitv.phone.ui.TouchSurface(onClick = onClick) {
+        androidx.compose.foundation.layout.Box(
+            Modifier.size(48.dp),
+            contentAlignment = Alignment.Center,
+        ) {
+            icon()
         }
     }
 }

@@ -11,10 +11,12 @@ import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.LazyRow
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Alignment
@@ -140,6 +142,33 @@ fun formatTime(seconds: Double): String {
     val minutes = (total % 3600) / 60
     val secs = total % 60
     return if (hours > 0) "%d:%02d:%02d".format(hours, minutes, secs) else "%d:%02d".format(minutes, secs)
+}
+
+@Composable
+fun LoadingWheel(modifier: Modifier = Modifier, color: Color = Color.White) {
+    CircularProgressIndicator(
+        modifier = modifier.size(36.dp),
+        color = color,
+        strokeWidth = 3.dp,
+    )
+}
+
+@Composable
+fun LoadingPlayButton(modifier: Modifier = Modifier) {
+    Box(
+        modifier
+            .clip(RoundedCornerShape(6.dp))
+            .background(Color.White.copy(alpha = 0.28f))
+            .padding(horizontal = 18.dp, vertical = 10.dp),
+        contentAlignment = Alignment.Center,
+    ) {
+        Text("נגן", color = Color.Transparent, fontWeight = FontWeight.SemiBold, fontSize = 16.sp)
+        CircularProgressIndicator(
+            modifier = Modifier.size(18.dp),
+            color = Color.White.copy(alpha = 0.85f),
+            strokeWidth = 2.dp,
+        )
+    }
 }
 
 @Composable

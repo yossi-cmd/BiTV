@@ -18,7 +18,18 @@ class SessionState : ViewModel() {
 
     fun player(context: Context): ExoPlayer {
         player?.let { return it }
-        return ExoPlayer.Builder(context.applicationContext).build().apply {
+        val loadControl = androidx.media3.exoplayer.DefaultLoadControl.Builder()
+            .setBufferDurationsMs(
+                25_000,
+                80_000,
+                1_200,
+                2_500,
+            )
+            .build()
+        return ExoPlayer.Builder(context.applicationContext)
+            .setLoadControl(loadControl)
+            .build()
+            .apply {
             setAudioAttributes(
                 androidx.media3.common.AudioAttributes.Builder()
                     .setUsage(androidx.media3.common.C.USAGE_MEDIA)

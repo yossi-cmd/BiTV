@@ -124,7 +124,8 @@ class Api(private val baseUrl: String) {
                     episodeNumber = item.optInt("episode_number"),
                     name = item.optString("name"),
                     overview = item.optString("overview").ifBlank { null },
-                    stillUrl = item.optString("still_url").ifBlank { null },
+                    stillUrl = item.optString("still_url").ifBlank { null }
+                        ?: item.optString("still_path").takeIf { it.isNotBlank() }?.let { "https://image.tmdb.org/t/p/w500$it" },
                 )
             }
         return SeasonDetails(

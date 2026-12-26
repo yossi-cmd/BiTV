@@ -1,12 +1,16 @@
 from __future__ import annotations
 
 import asyncio
+import time
 from dataclasses import dataclass
 from typing import Any, AsyncIterator
 
-from telethon import TelegramClient
-from telethon.errors import FloodWaitError
+from telethon import TelegramClient, utils
+from telethon.errors import FileMigrateError, FloodWaitError
+from telethon.errors.rpcerrorlist import FileReferenceExpiredError, FilerefUpgradeNeededError
 from telethon.tl.custom.message import Message
+from telethon.tl.functions.upload import GetFileRequest
+from telethon.tl.types import upload
 from telethon.tl.types import (
     Channel,
     Chat,
@@ -38,6 +42,7 @@ class TelegramService:
         self._sources: list[SourceInfo] | None = None
         self._lock = asyncio.Lock()
         self._search_lock = asyncio.Semaphore(2)
+        self._messages: dict[tuple[str, int], tuple[float, SourceInfo, Message]] = {}
 
     @property
     def client(self) -> TelegramClient | None:
@@ -252,6 +257,9 @@ class TelegramService:
         return ranked
 
     async def get_message(self, source_key: str, message_id: int) -> tuple[SourceInfo, Message]:
+        cached = self._messages.get((source_key, message_id))
+        if cached and time.monotonic() - cached[0] < 90:
+            return cached[1], cached[2]
         sources = await self.ensure_sources()
         source = next((item for item in sources if item.key == source_key), None)
         if source is None:
@@ -261,8 +269,81 @@ class TelegramService:
         message = await self.client.get_messages(source.entity, ids=message_id)
         if not message or not message.media:
             raise RuntimeError("Media message not found")
+        self._messages[(source_key, message_id)] = (time.monotonic(), source, message)
         return source, message
 
     async def iter_media(self, message: Message, offset: int = 0) -> AsyncIterator[bytes]:
-        async for chunk in self.client.iter_download(message.media, offset=offset, chunk_size=128 * 1024):
-            yield chunk
+        # 512KB matches Telegram's direct download size. Two requests stay in
+        # flight so the next chunk is already downloading while this one is sent.
+        aligned = offset - (offset % 4096)
+        skip = offset - aligned
+        produced = False
+        try:
+            async for chunk in self._iter_pipelined(message, aligned):
+                if skip:
+                    if len(chunk) <= skip:
+                        skip -= len(chunk)
+                        continue
+                    chunk = chunk[skip:]
+                    skip = 0
+                if not chunk:
+                    continue
+                produced = True
+                yield chunk
+        except Exception:
+            self._messages.clear()
+            if produced:
+                raise
+            async for chunk in self.client.iter_download(
+                message.media,
+                offset=offset,
+                chunk_size=512 * 1024,
+                request_size=512 * 1024,
+            ):
+                yield chunk
+
+    async def _iter_pipelined(self, message: Message, offset: int) -> AsyncIterator[bytes]:
+        client = self.client
+        if client is None:
+            raise RuntimeError("חסרים מפתחות טלגרם")
+        _dc_id, location = utils.get_input_location(message)
+        document = getattr(message, "document", None)
+        file_size = int(getattr(document, "size", 0) or 0)
+        chunk_size = 512 * 1024
+        pending: dict[int, asyncio.Task[bytes]] = {}
+        next_offset = offset
+        expected = offset
+        try:
+            while True:
+                while len(pending) < 2 and (file_size <= 0 or next_offset < file_size):
+                    pending[next_offset] = asyncio.create_task(self._download_part(location, next_offset, chunk_size))
+                    next_offset += chunk_size
+                if expected not in pending:
+                    break
+                task = pending.pop(expected)
+                data = await task
+                if not data:
+                    break
+                yield data
+                if len(data) < chunk_size:
+                    break
+                expected += chunk_size
+        finally:
+            for task in pending.values():
+                task.cancel()
+            if pending:
+                await asyncio.gather(*pending.values(), return_exceptions=True)
+
+    async def _download_part(self, location: Any, offset: int, limit: int) -> bytes:
+        client = self.client
+        if client is None:
+            raise RuntimeError("חסרים מפתחות טלגרם")
+        while True:
+            try:
+                result = await client(GetFileRequest(location, offset=offset, limit=limit))
+            except FloodWaitError as exc:
+                await asyncio.sleep(int(getattr(exc, "seconds", 1)) + 1)
+                continue
+            if isinstance(result, upload.FileCdnRedirect):
+                raise RuntimeError("cdn redirect")
+            return bytes(result.bytes or b"")

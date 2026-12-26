@@ -85,7 +85,7 @@ fun SetupScreen(api: Api, onReady: () -> Unit) {
             .fillMaxSize()
             .verticalScroll(rememberScrollState())
             .padding(PagePadding)
-            .padding(bottom = 88.dp),
+            .padding(bottom = 104.dp),
         verticalArrangement = Arrangement.spacedBy(16.dp),
     ) {
         BrandWordmark()
