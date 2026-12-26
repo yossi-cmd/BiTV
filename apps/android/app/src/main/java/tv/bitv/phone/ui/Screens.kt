@@ -78,10 +78,10 @@ fun HomeScreen(
         return
     }
     val home = data ?: run {
-        Box(Modifier.fillMaxSize(), contentAlignment = Alignment.Center) { Text("טוען...", color = Muted) }
+        Box(Modifier.fillMaxSize(), contentAlignment = Alignment.Center) { LoadingWheel() }
         return
     }
-    LazyColumn(Modifier.fillMaxSize(), contentPadding = PaddingValues(bottom = 88.dp)) {
+    LazyColumn(Modifier.fillMaxSize(), contentPadding = PaddingValues(bottom = 104.dp)) {
         val hero = home.hero
         if (hero != null) {
             item {
@@ -141,7 +141,7 @@ fun SearchScreen(api: Api, onOpen: (TitleCard) -> Unit, onBack: () -> Unit) {
         found.onSuccess { results = it }.onFailure { error = it.message ?: "החיפוש נכשל." }
     }
 
-    Column(Modifier.fillMaxSize().padding(top = 16.dp, start = PagePadding, end = PagePadding, bottom = 80.dp)) {
+    Column(Modifier.fillMaxSize().padding(top = 16.dp, start = PagePadding, end = PagePadding, bottom = 104.dp)) {
         BasicTextField(
             value = query,
             onValueChange = { query = it },
@@ -159,7 +159,7 @@ fun SearchScreen(api: Api, onOpen: (TitleCard) -> Unit, onBack: () -> Unit) {
         )
         Spacer(Modifier.height(16.dp))
         error?.let { Text(it, color = ErrorText) }
-        if (loading) Text("מחפש...", color = Muted)
+        if (loading) LoadingWheel(Modifier.padding(top = 8.dp))
         if (!loading && submitted.isNotBlank() && results.isEmpty() && error == null) {
             Text("לא נמצאו תוצאות.", color = Muted)
         }
@@ -246,13 +246,13 @@ fun TitleScreen(
         return
     }
     val details = title ?: run {
-        Box(Modifier.fillMaxSize(), contentAlignment = Alignment.Center) { Text("טוען...", color = Muted) }
+        Box(Modifier.fillMaxSize(), contentAlignment = Alignment.Center) { LoadingWheel() }
         return
     }
     val qualities = bestPerQuality(sources)
     val playLabel = status.ifBlank { if (mediaType == "tv") "פרק 1" else "צפה" }
 
-    LazyColumn(Modifier.fillMaxSize(), contentPadding = PaddingValues(bottom = 88.dp)) {
+    LazyColumn(Modifier.fillMaxSize(), contentPadding = PaddingValues(bottom = 104.dp)) {
         item {
             Box(Modifier.fillMaxWidth().height(heroHeight)) {
                 AsyncImage(details.backdropUrl, null, Modifier.fillMaxSize(), contentScale = ContentScale.Crop)
@@ -272,7 +272,7 @@ fun TitleScreen(
                     )
                     Text(playLabel, color = Muted, fontSize = 14.sp, modifier = Modifier.padding(top = 12.dp))
                     when {
-                        sourcesLoading -> Text("מחפש מקורות...", color = Muted, modifier = Modifier.padding(top = 8.dp))
+                        sourcesLoading -> LoadingPlayButton(Modifier.padding(top = 8.dp))
                         sourcesError != null && playParts.isEmpty() -> Text(sourcesError!!, color = ErrorText, fontSize = 14.sp, modifier = Modifier.padding(top = 8.dp))
                         bound -> Column(Modifier.padding(top = 8.dp)) {
                             PrimaryButton("נגן") {
@@ -390,12 +390,16 @@ fun SeasonScreen(
     }
     val seasonData = data ?: run {
         Box(Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
-            Text(sourcesError ?: "טוען...", color = if (sourcesError != null) ErrorText else Muted, modifier = Modifier.padding(24.dp))
+            if (sourcesError != null) {
+                Text(sourcesError ?: "", color = ErrorText, modifier = Modifier.padding(24.dp))
+            } else {
+                LoadingWheel()
+            }
         }
         return
     }
     val heroImage = seasonData.posterUrl ?: seasonData.show.backdropUrl
-    LazyColumn(Modifier.fillMaxSize(), contentPadding = PaddingValues(bottom = 88.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+    LazyColumn(Modifier.fillMaxSize(), contentPadding = PaddingValues(bottom = 104.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
         item {
             Box(Modifier.fillMaxWidth().height(180.dp)) {
                 AsyncImage(heroImage, null, Modifier.fillMaxSize().alpha(0.45f), contentScale = ContentScale.Crop)
@@ -427,6 +431,18 @@ fun SeasonScreen(
             ) {
                 Row(verticalAlignment = Alignment.CenterVertically) {
                     Text("${episode.episodeNumber}", color = Muted, fontSize = 20.sp, fontWeight = FontWeight.SemiBold, modifier = Modifier.width(32.dp))
+                    if (episode.stillUrl != null) {
+                        AsyncImage(
+                            episode.stillUrl,
+                            episode.name,
+                            Modifier
+                                .width(112.dp)
+                                .height(63.dp)
+                                .clip(RoundedCornerShape(4.dp))
+                                .background(Color(0xFF222222)),
+                            contentScale = ContentScale.Crop,
+                        )
+                    }
                     Column(Modifier.weight(1f).padding(horizontal = 8.dp)) {
                         Text(episode.name, color = Color.White, fontWeight = FontWeight.SemiBold)
                         episode.overview?.let {
@@ -436,7 +452,7 @@ fun SeasonScreen(
                 }
                 Row(Modifier.padding(top = 10.dp), horizontalArrangement = Arrangement.spacedBy(8.dp), verticalAlignment = Alignment.CenterVertically) {
                     when {
-                        sourcesLoading -> Text("...", color = Muted)
+                        sourcesLoading -> LoadingPlayButton()
                         boundParts.isNotEmpty() -> PrimaryButton("נגן") { onPlay(boundParts, episode.episodeNumber) }
                         qualities.isNotEmpty() -> qualities.forEachIndexed { index, source ->
                             val label = if (qualities.size == 1) "נגן" else qualityLabel(source.quality)
@@ -479,10 +495,10 @@ fun PersonScreen(
         return
     }
     val details = person ?: run {
-        Box(Modifier.fillMaxSize(), contentAlignment = Alignment.Center) { Text("טוען...", color = Muted) }
+        Box(Modifier.fillMaxSize(), contentAlignment = Alignment.Center) { LoadingWheel() }
         return
     }
-    LazyColumn(Modifier.fillMaxSize().padding(top = 16.dp), contentPadding = PaddingValues(bottom = 88.dp)) {
+    LazyColumn(Modifier.fillMaxSize().padding(top = 16.dp), contentPadding = PaddingValues(bottom = 104.dp)) {
         item {
             TouchSurface(onClick = onBack, modifier = Modifier.padding(horizontal = PagePadding)) {
                 Text("חזרה", color = Muted, modifier = Modifier.padding(6.dp))

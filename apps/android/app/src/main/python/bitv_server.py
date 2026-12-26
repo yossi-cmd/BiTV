@@ -1049,7 +1049,7 @@ class BitvHandler(BaseHTTPRequestHandler):
             self.send_header(key, value)
         self.send_header("Access-Control-Allow-Origin", "*")
         self.end_headers()
-        chunks: queue.Queue[bytes | None] = queue.Queue(maxsize=8)
+        chunks: queue.Queue[bytes | None] = queue.Queue(maxsize=6)
 
         async def enqueue(item: bytes | None) -> None:
             # A blocking put would freeze the asyncio loop, and ExoPlayer opens a

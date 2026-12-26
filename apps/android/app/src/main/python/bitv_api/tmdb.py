@@ -197,7 +197,7 @@ def normalize_season(tmdb_show_id: int, payload: dict[str, Any]) -> dict[str, An
                 "name": episode.get("name"),
                 "overview": episode.get("overview"),
                 "runtime": episode.get("runtime"),
-                "still_url": image_url(episode.get("still_path"), "w300"),
+                "still_url": image_url(episode.get("still_path"), "w500"),
                 "air_date": episode.get("air_date"),
                 "vote_average": episode.get("vote_average"),
             }
