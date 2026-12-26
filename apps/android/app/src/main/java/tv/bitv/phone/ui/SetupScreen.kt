@@ -240,7 +240,8 @@ fun SetupScreen(api: Api, onReady: () -> Unit) {
             }
         }
 
-        val lastPlaybackError = remember { Prefs(LocalContext.current).playbackError() }
+        val setupContext = LocalContext.current
+        val lastPlaybackError = remember { Prefs(setupContext).playbackError() }
         if (!lastPlaybackError.isNullOrBlank()) {
             Section("שגיאת הניגון האחרונה") {
                 Text(lastPlaybackError, color = Soft, fontSize = 12.sp)

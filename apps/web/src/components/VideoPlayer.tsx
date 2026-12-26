@@ -227,7 +227,13 @@ export function VideoPlayer({
         }
         const remote = payload.progress?.position_seconds || 0;
         const next = Math.max(local, remote);
-        if (next > 5) pendingSeek.current = next;
+        if (next <= 5) return;
+        const video = videoRef.current;
+        if (video && video.duration > 0 && video.currentTime < 1) {
+          seekOverall(next);
+        } else {
+          pendingSeek.current = next;
+        }
       })
       .catch(() => undefined);
   }, [playlist.join("|"), startAt, subtitleSrc, mediaType, tmdbId, season, episode]);
