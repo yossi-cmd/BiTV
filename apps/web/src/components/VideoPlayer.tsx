@@ -75,6 +75,7 @@ export function VideoPlayer({
   const offsetRef = useRef(0);
   const languageRef = useRef("he");
   const [failed, setFailed] = useState(false);
+  const [playbackError, setPlaybackError] = useState<string | null>(null);
   const [subtitleError, setSubtitleError] = useState<string | null>(null);
   const [controlsVisible, setControlsVisible] = useState(true);
   const [settingsOpen, setSettingsOpen] = useState(false);
@@ -126,17 +127,28 @@ export function VideoPlayer({
     return offsetBefore(partIndex, durations) + video.currentTime;
   }
 
+  function progressKey() {
+    return `bitv.progress.${mediaType}.${tmdbId}.${season}.${episode}`;
+  }
+
+  function saveLocalProgress(position: number, completed: boolean) {
+    if (!mediaType || !tmdbId) return;
+    window.localStorage.setItem(progressKey(), completed ? "0" : String(position));
+  }
+
   async function saveProgress(video: HTMLVideoElement, completed = false) {
     if (!mediaType || !tmdbId) return;
     const total = overallDuration(partDurations, video.duration || 0);
-    if (!total) return;
+    const position = overallPosition(video);
+    if (position < 2) return;
+    saveLocalProgress(position, completed || (total > 0 && position / total >= 0.9));
     try {
       await api.saveProgress({
         media_type: mediaType,
         tmdb_id: tmdbId,
         season,
         episode,
-        position_seconds: overallPosition(video),
+        position_seconds: position,
         duration_seconds: total,
         completed,
       });
@@ -203,7 +215,22 @@ export function VideoPlayer({
     pendingSeek.current = startAt > 5 ? startAt : null;
     cuesRef.current = [];
     trackRef.current = null;
-  }, [playlist.join("|"), startAt, subtitleSrc]);
+    if (startAt > 5 || !mediaType || !tmdbId) return;
+    const local = Number(window.localStorage.getItem(progressKey()) || 0);
+    if (local > 5) pendingSeek.current = local;
+    void api
+      .progress(mediaType, tmdbId, season, episode)
+      .then((payload) => {
+        if (payload.progress?.completed) {
+          pendingSeek.current = null;
+          return;
+        }
+        const remote = payload.progress?.position_seconds || 0;
+        const next = Math.max(local, remote);
+        if (next > 5) pendingSeek.current = next;
+      })
+      .catch(() => undefined);
+  }, [playlist.join("|"), startAt, subtitleSrc, mediaType, tmdbId, season, episode]);
 
   useEffect(() => {
     let cancelled = false;
@@ -396,7 +423,15 @@ export function VideoPlayer({
           if (video.paused) void video.play();
           else video.pause();
         }}
-        onError={() => setFailed(true)}
+        onError={(event) => {
+          setFailed(true);
+          const mediaError = event.currentTarget.error;
+          const details = mediaError
+            ? `קוד ${mediaError.code}: ${mediaError.message || "שגיאת מדיה"}`
+            : "שגיאת מדיה לא ידועה";
+          setPlaybackError(details);
+          window.localStorage.setItem("bitv.playbackError", details);
+        }}
         onPlay={() => setPlaying(true)}
         onPause={(event) => {
           setPlaying(false);
@@ -424,7 +459,7 @@ export function VideoPlayer({
           const position = overallPosition(video);
           setCurrent(position);
           setDuration(overallDuration(partDurations, video.duration || 0));
-          if (position - lastSaved.current < 5) return;
+          if (position - lastSaved.current < 3) return;
           lastSaved.current = position;
           void saveProgress(video);
         }}
@@ -602,9 +637,10 @@ export function VideoPlayer({
       ) : null}
 
       {failed ? (
-        <p className="absolute inset-x-0 bottom-24 px-6 text-center text-sm text-[#d8d2c8]">
-          אי אפשר לנגן את הקובץ בדפדפן.
-        </p>
+        <div className="absolute inset-x-0 bottom-24 px-6 text-center text-sm text-[#d8d2c8]">
+          <p>אי אפשר לנגן את הקובץ בדפדפן.</p>
+          {playbackError ? <p className="mt-2 text-xs text-[#b3b3b3]">{playbackError}</p> : null}
+        </div>
       ) : null}
       {!failed && subtitleError && enabled && (controlsVisible || settingsOpen) ? (
         <p className="absolute inset-x-0 bottom-24 px-6 text-center text-sm text-[#d8d2c8]">{subtitleError}</p>

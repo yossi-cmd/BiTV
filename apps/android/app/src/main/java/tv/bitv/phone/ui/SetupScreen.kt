@@ -25,6 +25,7 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.SolidColor
+import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.input.PasswordVisualTransformation
@@ -35,6 +36,7 @@ import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 import tv.bitv.phone.data.Api
+import tv.bitv.phone.data.Prefs
 import tv.bitv.phone.data.SetupState
 import tv.bitv.phone.data.TelegramDialog
 
@@ -235,6 +237,13 @@ fun SetupScreen(api: Api, onReady: () -> Unit) {
                         refresh()
                     }.onFailure { message = it.message }
                 }
+            }
+        }
+
+        val lastPlaybackError = remember { Prefs(LocalContext.current).playbackError() }
+        if (!lastPlaybackError.isNullOrBlank()) {
+            Section("שגיאת הניגון האחרונה") {
+                Text(lastPlaybackError, color = Soft, fontSize = 12.sp)
             }
         }
 
