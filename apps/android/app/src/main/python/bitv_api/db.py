@@ -287,6 +287,19 @@ def list_recent_progress(conn: sqlite3.Connection, limit: int = 40) -> list[dict
     ]
 
 
+def get_watch_progress(
+    conn: sqlite3.Connection,
+    media_type: str,
+    tmdb_id: int,
+    season: int,
+    episode: int,
+) -> dict[str, Any] | None:
+    for item in list_watch_progress(conn, media_type, tmdb_id):
+        if int(item["season"]) == season and int(item["episode"]) == episode:
+            return item
+    return None
+
+
 def list_watch_progress(conn: sqlite3.Connection, media_type: str, tmdb_id: int) -> list[dict[str, Any]]:
     rows = conn.execute(
         """

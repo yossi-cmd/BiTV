@@ -102,6 +102,21 @@ class Prefs(context: Context) {
         return next
     }
 
+    fun watchPosition(mediaType: String, tmdbId: Int, season: Int, episode: Int): Double {
+        return prefs.getString(progressKey(mediaType, tmdbId, season, episode), null)?.toDoubleOrNull() ?: 0.0
+    }
+
+    fun saveWatchPosition(mediaType: String, tmdbId: Int, season: Int, episode: Int, position: Double, completed: Boolean) {
+        val key = progressKey(mediaType, tmdbId, season, episode)
+        prefs.edit().putString(key, if (completed) "0" else position.toString()).apply()
+    }
+
+    fun savePlaybackError(details: String) {
+        prefs.edit().putString(PLAYBACK_ERROR_KEY, details).apply()
+    }
+
+    fun playbackError(): String? = prefs.getString(PLAYBACK_ERROR_KEY, null)
+
     private fun readOffset(key: String): Double? {
         val raw = prefs.getString(key, null) ?: return null
         return raw.toDoubleOrNull()
@@ -111,6 +126,7 @@ class Prefs(context: Context) {
         private const val LANGUAGE_KEY = "bitv.subtitleLanguage"
         private const val ENABLED_KEY = "bitv.subtitlesEnabled"
         private const val SIZE_KEY = "bitv.subtitleSize"
+        private const val PLAYBACK_ERROR_KEY = "bitv.playbackError"
 
         fun roundOffset(offset: Double) = round(offset * 10.0) / 10.0
 
@@ -129,5 +145,7 @@ class Prefs(context: Context) {
         private fun seasonOffsetKey(tmdbId: Int, season: Int) = "bitv.subtitleOffset.tv.$tmdbId.s$season"
         private fun episodeOffsetKey(mediaType: String, tmdbId: Int, season: Int, episode: Int) =
             "bitv.subtitleOffset.$mediaType.$tmdbId.$season.$episode"
+        private fun progressKey(mediaType: String, tmdbId: Int, season: Int, episode: Int) =
+            "bitv.progress.$mediaType.$tmdbId.$season.$episode"
     }
 }

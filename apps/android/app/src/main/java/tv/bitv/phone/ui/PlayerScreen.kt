@@ -86,6 +86,23 @@ private fun overallPosition(player: ExoPlayer): Double {
     return before + player.currentPosition.coerceAtLeast(0) / 1000.0
 }
 
+private fun resumePosition(
+    api: Api,
+    prefs: Prefs,
+    mediaType: String,
+    tmdbId: Int,
+    season: Int,
+    episode: Int,
+    startAt: Double,
+): Double {
+    if (startAt > 5) return startAt
+    val local = prefs.watchPosition(mediaType, tmdbId, season, episode)
+    val remote = runCatching { api.progress(mediaType, tmdbId, season, episode) }.getOrNull()
+    if (remote?.optBoolean("completed") == true) return 0.0
+    val remotePosition = remote?.optDouble("position_seconds") ?: 0.0
+    return maxOf(local, remotePosition)
+}
+
 private fun seekOverall(player: ExoPlayer, targetSeconds: Double) {
     var remaining = (targetSeconds * 1000).toLong().coerceAtLeast(0)
     val timeline = player.currentTimeline
@@ -136,6 +153,7 @@ fun PlayerScreen(
     var appliedKey by remember { mutableStateOf("") }
     var buffering by remember { mutableStateOf(true) }
     var seekHint by remember { mutableStateOf<String?>(null) }
+    var failureDetails by remember { mutableStateOf<String?>(null) }
     val endedCallback = rememberUpdatedState(onEnded)
     val playbackKey = parts.joinToString { "${it.sourceKey}:${it.messageId}" }
     val player = remember { session.player(context) }
@@ -150,6 +168,15 @@ fun PlayerScreen(
         onDispose {
             activity?.window?.clearFlags(WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON)
             if (activity?.isChangingConfigurations != true) {
+                val position = overallPosition(player)
+                val total = overallDuration(player)
+                if (position >= 2) {
+                    val completed = total > 0 && position / total >= 0.9
+                    prefs.saveWatchPosition(mediaType, tmdbId, season, episode, position, completed)
+                    Thread {
+                        runCatching { api.saveProgress(mediaType, tmdbId, season, episode, position, total, completed) }
+                    }.start()
+                }
                 session.releasePlayer()
             }
         }
@@ -177,6 +204,24 @@ fun PlayerScreen(
             override fun onPlayerError(errorValue: androidx.media3.common.PlaybackException) {
                 failed = true
                 controlsVisible = true
+                val causes = generateSequence(errorValue as Throwable?) { it.cause }
+                    .joinToString("\n") { "${it.javaClass.simpleName}: ${it.message.orEmpty()}" }
+                val url = parts.firstOrNull()?.let { api.playbackUrl(it) }.orEmpty()
+                Thread {
+                    val probe = runCatching { api.probePlayback(url) }.getOrElse { it.message ?: "probe failed" }
+                    val serverLog = api.playbackLog().trim()
+                    val details = buildString {
+                        appendLine(errorValue.errorCodeName)
+                        appendLine(causes)
+                        appendLine("url=$url")
+                        appendLine(probe)
+                        if (serverLog.isNotBlank()) append(serverLog.takeLast(1500))
+                    }.trim()
+                    prefs.savePlaybackError(details)
+                    android.os.Handler(android.os.Looper.getMainLooper()).post {
+                        failureDetails = details
+                    }
+                }.start()
             }
         }
         player.addListener(listener)
@@ -193,9 +238,12 @@ fun PlayerScreen(
             duration = overallDuration(player)
             return@LaunchedEffect
         }
+        val resumeAt = withContext(Dispatchers.IO) {
+            resumePosition(api, prefs, mediaType, tmdbId, season, episode, startAt)
+        }
         player.setMediaItems(parts.map { MediaItem.fromUri(api.playbackUrl(it)) })
         player.prepare()
-        if (startAt > 5) seekOverall(player, startAt)
+        if (resumeAt > 5) seekOverall(player, resumeAt)
         player.play()
         session.markPlayback(playbackKey)
         prepared = true
@@ -277,19 +325,13 @@ fun PlayerScreen(
             delay(1000)
             val total = overallDuration(player)
             val position = overallPosition(player)
-            if (total > 0 && position - lastSaved >= 5) {
+            if (position >= 2 && (lastSaved == 0.0 || position - lastSaved >= 3 || lastSaved - position >= 3)) {
                 lastSaved = position
+                val completed = total > 0 && (player.playbackState == Player.STATE_ENDED || position / total >= 0.9)
+                prefs.saveWatchPosition(mediaType, tmdbId, season, episode, position, completed)
                 withContext(Dispatchers.IO) {
                     runCatching {
-                        api.saveProgress(
-                            mediaType,
-                            tmdbId,
-                            season,
-                            episode,
-                            position,
-                            total,
-                            player.playbackState == Player.STATE_ENDED || position / total >= 0.9,
-                        )
+                        api.saveProgress(mediaType, tmdbId, season, episode, position, total, completed)
                     }
                 }
             }
@@ -500,7 +542,28 @@ fun PlayerScreen(
         }
 
         if (failed) {
-            Text("אי אפשר לנגן את הקובץ.", color = Color(0xFFD8D2C8), fontSize = 14.sp, modifier = Modifier.align(Alignment.Center))
+            Column(
+                Modifier
+                    .align(Alignment.Center)
+                    .padding(horizontal = 28.dp)
+                    .fillMaxWidth()
+                    .verticalScroll(rememberScrollState()),
+                horizontalAlignment = Alignment.CenterHorizontally,
+            ) {
+                Text("אי אפשר לנגן את הקובץ.", color = Color(0xFFD8D2C8), fontSize = 14.sp)
+                failureDetails?.let { details ->
+                    Text(
+                        details,
+                        color = Color(0xFFB3B3B3),
+                        fontSize = 12.sp,
+                        modifier = Modifier.padding(top = 10.dp),
+                    )
+                    SecondaryButton("העתק פרטי שגיאה", modifier = Modifier.padding(top = 10.dp)) {
+                        val clipboard = context.getSystemService(android.content.Context.CLIPBOARD_SERVICE) as android.content.ClipboardManager
+                        clipboard.setPrimaryClip(android.content.ClipData.newPlainText("bitv-playback", details))
+                    }
+                }
+            }
         } else if (subtitleError != null && enabled && showChrome) {
             Text(subtitleError!!, color = Color(0xFFD8D2C8), fontSize = 14.sp, modifier = Modifier.align(Alignment.BottomCenter).padding(bottom = 110.dp))
         }
