@@ -248,6 +248,48 @@ async def list_sources() -> dict[str, Any]:
     return {"count": len(items), "sources": items, "selected": sorted(selected_set)}
 
 
+def _media_api(method: str, path: str, payload: dict[str, Any] | None = None) -> dict[str, Any]:
+    import json
+    import urllib.error
+    import urllib.request
+
+    data = None if payload is None else json.dumps(payload).encode("utf-8")
+    request = urllib.request.Request(
+        f"http://127.0.0.1:8090{path}",
+        data=data,
+        method=method,
+        headers={"Content-Type": "application/json"},
+    )
+    try:
+        with urllib.request.urlopen(request, timeout=20) as response:
+            return json.loads(response.read().decode("utf-8"))
+    except urllib.error.URLError as exc:
+        raise HTTPException(status_code=503, detail="צריך להפעיל את השרת לפני המיפוי") from exc
+
+
+@app.get("/api/channel-map")
+async def read_channel_map() -> dict[str, Any]:
+    return _media_api("GET", "/api/channel-map")
+
+
+@app.get("/api/channel-map/files")
+async def read_channel_map_files(q: str = "", status: str = "all", limit: int = 40, offset: int = 0) -> dict[str, Any]:
+    from urllib.parse import urlencode
+
+    query = urlencode({"q": q, "status": status, "limit": limit, "offset": offset})
+    return _media_api("GET", f"/api/channel-map/files?{query}")
+
+
+@app.put("/api/channel-map")
+async def save_channel_map(payload: dict[str, Any]) -> dict[str, Any]:
+    return _media_api("PUT", "/api/channel-map", payload)
+
+
+@app.post("/api/channel-map/scan")
+async def scan_channel_map(payload: dict[str, Any]) -> dict[str, Any]:
+    return _media_api("POST", "/api/channel-map/scan", payload)
+
+
 @app.post("/api/telegram/sources")
 async def save_selected_sources(payload: SourcesPayload) -> dict[str, Any]:
     save_sources(payload.sources)

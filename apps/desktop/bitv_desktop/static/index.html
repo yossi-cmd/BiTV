@@ -145,6 +145,37 @@
             </div>
             <p class="hint" id="sources-message"></p>
           </div>
+          <div class="panel">
+            <div class="panel-head">
+              <div>
+                <h2>מיפוי ערוץ</h2>
+                <p>מיפוי מקומי של קבצי הווידאו. אם המיפוי לא מוצא מקור, החיפוש הרגיל ממשיך.</p>
+              </div>
+            </div>
+            <div id="map-list" class="sources"></div>
+            <label>עדכון תכנים חדשים
+              <select id="map-interval">
+                <option value="0">ידני</option>
+                <option value="1">כל שעה</option>
+                <option value="6" selected>כל 6 שעות</option>
+                <option value="24">כל יום</option>
+              </select>
+            </label>
+            <div class="row">
+              <button class="btn secondary" id="save-map-btn">שמור מיפוי</button>
+              <button class="btn primary" id="scan-map-btn">מפה עכשיו</button>
+              <button class="btn secondary" id="rescan-map-btn">מיפוי מחדש</button>
+            </div>
+            <p class="hint" id="map-message"></p>
+            <input id="map-file-search" placeholder="חיפוש בקובץ או בשם שמופה" />
+            <div class="row">
+              <button class="btn secondary" id="map-files-all">הכל</button>
+              <button class="btn secondary" id="map-files-mapped">ממופים</button>
+              <button class="btn secondary" id="map-files-rejected">לא הותאמו</button>
+              <button class="btn secondary" id="map-files-pending">ממתינים</button>
+            </div>
+            <div id="map-files" class="sources"></div>
+          </div>
         </section>
 
         <section id="view-tv" class="view hidden">

@@ -53,6 +53,25 @@ class Api(private val baseUrl: String) {
         return items to selected
     }
 
+    fun channelMap(): JSONObject = get("/api/channel-map")
+
+    fun channelMapFiles(query: String, status: String): JSONObject {
+        val encoded = java.net.URLEncoder.encode(query, "UTF-8")
+        return get("/api/channel-map/files?q=$encoded&status=$status&limit=40")
+    }
+
+    fun saveChannelMap(sources: List<String>, intervalHours: Int): JSONObject {
+        val array = JSONArray()
+        sources.forEach { array.put(it) }
+        return put(
+            "/api/channel-map",
+            JSONObject().put("sources", array).put("interval_hours", intervalHours),
+        )
+    }
+
+    fun scanChannelMap(full: Boolean = false): JSONObject =
+        post("/api/channel-map/scan", JSONObject().put("full", full))
+
     fun saveSources(sources: List<String>): SetupState {
         val array = JSONArray()
         sources.forEach { array.put(it) }

@@ -10,6 +10,7 @@ from typing import Any
 from urllib.parse import parse_qs, unquote, urlparse
 
 from bitv_api.ai_matcher import FileMatcher
+from bitv_api.channel_map import ChannelMapper
 from bitv_api.catalog import CatalogService
 from bitv_api.config import DATA_DIR, load_raw, load_settings, parse_source_refs, public_settings, save_raw
 from bitv_api.db import (
@@ -69,12 +70,16 @@ class Runtime:
         self.telegram = TelegramService(self.settings, self.auth)
         self.matcher = FileMatcher(self.settings, self.conn)
         self.subtitles = SubtitleService(self.settings)
+        self.channel_map = ChannelMapper(self.settings, self.conn, self.telegram, self.tmdb, self.catalog)
+        self._map_scheduler: asyncio.Task | None = None
 
     async def start(self) -> None:
         try:
             await self.telegram.start()
         except Exception:
             traceback.print_exc()
+        if self._map_scheduler is None or self._map_scheduler.done():
+            self._map_scheduler = asyncio.create_task(self.channel_map.scheduler())
 
     async def close_clients(self) -> None:
         try:
@@ -97,6 +102,13 @@ class Runtime:
             await self.subtitles.aclose()
         except Exception:
             pass
+        try:
+            await self.channel_map.aclose()
+        except Exception:
+            pass
+        if self._map_scheduler:
+            self._map_scheduler.cancel()
+            self._map_scheduler = None
 
     async def reload(self) -> None:
         async with self.lock:
@@ -108,6 +120,7 @@ class Runtime:
             self.telegram = TelegramService(self.settings, self.auth)
             self.matcher = FileMatcher(self.settings, self.conn)
             self.subtitles = SubtitleService(self.settings)
+            self.channel_map = ChannelMapper(self.settings, self.conn, self.telegram, self.tmdb, self.catalog)
             await self.start()
 
     def require_tmdb(self) -> None:
@@ -333,6 +346,24 @@ async def _sources_payload(
 ) -> dict[str, Any]:
     rt = runtime()
     title = await rt.catalog.get_title(media_type, tmdb_id)
+    mapped = await rt.channel_map.lookup(media_type, tmdb_id, season, episode)
+    if mapped:
+        seasons = []
+        if media_type == "tv":
+            seasons = (await rt.catalog.show_catalog(tmdb_id))["seasons"]
+        payload = {
+            "title": {"media_type": media_type, "tmdb_id": tmdb_id, "title": title["title"]},
+            "sources": mapped,
+            "groups": rt.matcher.group(mapped, seasons),
+            "matcher": "channel-map",
+        }
+        payload["playback"] = await _resolve_playback(
+            media_type, tmdb_id, payload["sources"], season=season, episode=episode
+        )
+        payload["binding"] = get_playback_binding(
+            rt.conn, media_type, tmdb_id, *_binding_scope(media_type, season, episode)
+        )
+        return payload
     cache_key = source_cache_key(media_type, tmdb_id, season, episode)
     cached = get_source_cache(rt.conn, cache_key)
     if cached:
@@ -496,6 +527,29 @@ async def handle_api(method: str, path: str, query: dict[str, str], body: dict[s
         save_raw({"TELEGRAM_SOURCES": ",".join(str(item).strip() for item in sources if str(item).strip())})
         await rt.reload()
         return 200, {"ok": True, "settings": public_settings()}
+
+    if method == "GET" and path == "/api/channel-map":
+        return 200, rt.channel_map.status()
+
+    if method == "GET" and path == "/api/channel-map/files":
+        return 200, rt.channel_map.files(
+            query=query.get("q") or "",
+            status=query.get("status") or "all",
+            limit=_int(query.get("limit"), 40) or 40,
+            offset=_int(query.get("offset"), 0) or 0,
+        )
+
+    if method == "PUT" and path == "/api/channel-map":
+        sources = body.get("sources") or []
+        if not isinstance(sources, list):
+            raise ApiError(400, "רשימת ערוצים למיפוי לא תקינה")
+        interval = int(body.get("interval_hours") if body.get("interval_hours") is not None else 6)
+        return 200, rt.channel_map.save([str(item) for item in sources], interval)
+
+    if method == "POST" and path == "/api/channel-map/scan":
+        await rt.require_telegram()
+        full = bool(body.get("full"))
+        return 200, rt.channel_map.start(full=full)
 
     if method == "GET" and path == "/api/continue":
         rt.require_tmdb()
