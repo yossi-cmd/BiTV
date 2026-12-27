@@ -13,7 +13,7 @@ from .db import get_file_match, upsert_file_match
 from .parse import clean_title, parse_media_text
 
 QUALITY_ORDER = ["2160p", "1080p", "900p", "720p", "480p", "sd", "unknown"]
-MATCHER_VERSION = "v4"
+MATCHER_VERSION = "v5"
 SOURCE_PREFIXES = ["לולו סרטים", "לולוסרטים"]
 
 
@@ -251,7 +251,7 @@ class FileMatcher:
         return any(token in text for token in ["סרט", "movie", "film"])
 
     def _normalize(self, value: str) -> str:
-        value = value.lower()
+        value = value.lower().replace("_", " ")
         value = re.sub(r"[^\w\s]+", " ", value, flags=re.UNICODE)
         return re.sub(r"\s+", " ", value).strip()
 

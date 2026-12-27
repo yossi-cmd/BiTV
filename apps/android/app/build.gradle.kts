@@ -13,8 +13,8 @@ android {
         applicationId = "tv.bitv.phone"
         minSdk = 24
         targetSdk = 35
-        versionCode = 8
-        versionName = "1.0.7"
+        versionCode = 9
+        versionName = "1.0.8"
         ndk {
             // -PbitvAbis=arm64-v8a builds a smaller phone APK.
             val abis = (findProperty("bitvAbis") as String?)
