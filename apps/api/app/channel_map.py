@@ -12,11 +12,13 @@ from telethon.tl.types import DocumentAttributeVideo
 
 from .ai_matcher import SOURCE_PREFIXES, infer_quality
 from .db import (
+    channel_map_counts,
     clear_source_cache,
     count_channel_files,
     delete_missing_channel_files,
     reset_channel_mapping,
     get_channel_map_config,
+    list_channel_map_files,
     list_channel_maps,
     list_unmapped_channel_files,
     lookup_channel_files,
@@ -161,7 +163,15 @@ class ChannelMapper:
             "interval_hours": config["interval_hours"],
             "running": running,
             "channels": maps,
+            "counts": channel_map_counts(self.conn),
         }
+
+    def files(self, query: str = "", status: str = "all", limit: int = 40, offset: int = 0) -> dict[str, Any]:
+        payload = list_channel_map_files(self.conn, query=query, status=status, limit=limit, offset=offset)
+        for item in payload["items"]:
+            item["belongs"] = bool(item.get("belongs"))
+        payload["counts"] = channel_map_counts(self.conn)
+        return payload
 
     def save(self, sources: list[str], interval_hours: int) -> dict[str, Any]:
         save_channel_map_config(self.conn, sources, interval_hours)

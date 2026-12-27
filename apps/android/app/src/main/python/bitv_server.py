@@ -531,6 +531,14 @@ async def handle_api(method: str, path: str, query: dict[str, str], body: dict[s
     if method == "GET" and path == "/api/channel-map":
         return 200, rt.channel_map.status()
 
+    if method == "GET" and path == "/api/channel-map/files":
+        return 200, rt.channel_map.files(
+            query=query.get("q") or "",
+            status=query.get("status") or "all",
+            limit=_int(query.get("limit"), 40) or 40,
+            offset=_int(query.get("offset"), 0) or 0,
+        )
+
     if method == "PUT" and path == "/api/channel-map":
         sources = body.get("sources") or []
         if not isinstance(sources, list):

@@ -385,10 +385,37 @@ function renderMap(payload) {
 async function refreshMap() {
   try {
     renderMap(await api("/api/channel-map"));
+    await loadMapFiles("all");
   } catch (err) {
     showMessage("map-message", err.message, false);
   }
 }
+
+async function loadMapFiles(status) {
+  const query = encodeURIComponent($("map-file-search").value.trim());
+  const payload = await api(`/api/channel-map/files?q=${query}&status=${status}&limit=40`);
+  const counts = payload.counts || {};
+  $("map-files").innerHTML = (payload.items || [])
+    .map((item) => {
+      const pending = !item.mapped_at;
+      const result = pending
+        ? "עדיין לא מופה"
+        : item.belongs
+          ? `${item.tmdb_title || item.parsed_title || ""} · ${item.season ? `ע${item.season}פ${item.episode}` : "סרט"} · ${item.quality || ""} · ${item.matcher === "gemini" ? "Gemini" : "פירוק שם"}`
+          : "לא הותאם לכותרת";
+      return `<div class="source-item"><span><strong>${item.file_name || "בלי שם קובץ"}</strong><div class="source-meta">${result}</div></span></div>`;
+    })
+    .join("");
+  if ((payload.items || []).length) {
+    showMessage("map-message", `מוצגים ${payload.items.length} מתוך ${payload.total}. ממופים ${counts.mapped_count || 0}, לא הותאמו ${counts.rejected_count || 0}, ממתינים ${counts.pending_count || 0}.`);
+  }
+}
+
+$("map-files-all").addEventListener("click", () => loadMapFiles("all").catch((err) => showMessage("map-message", err.message, false)));
+$("map-files-mapped").addEventListener("click", () => loadMapFiles("mapped").catch((err) => showMessage("map-message", err.message, false)));
+$("map-files-rejected").addEventListener("click", () => loadMapFiles("rejected").catch((err) => showMessage("map-message", err.message, false)));
+$("map-files-pending").addEventListener("click", () => loadMapFiles("pending").catch((err) => showMessage("map-message", err.message, false)));
+$("map-file-search").addEventListener("change", () => loadMapFiles("all").catch((err) => showMessage("map-message", err.message, false)));
 
 $("save-map-btn").addEventListener("click", async () => {
   try {

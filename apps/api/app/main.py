@@ -523,6 +523,16 @@ async def read_channel_map() -> dict[str, Any]:
     return channel_map.status()
 
 
+@app.get("/api/channel-map/files")
+async def read_channel_map_files(
+    q: str = "",
+    status: str = "all",
+    limit: int = 40,
+    offset: int = 0,
+) -> dict[str, Any]:
+    return channel_map.files(query=q, status=status, limit=limit, offset=offset)
+
+
 @app.put("/api/channel-map")
 async def save_channel_map(payload: ChannelMapPayload) -> dict[str, Any]:
     return channel_map.save(payload.sources, payload.interval_hours)

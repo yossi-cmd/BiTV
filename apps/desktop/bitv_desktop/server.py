@@ -272,6 +272,14 @@ async def read_channel_map() -> dict[str, Any]:
     return _media_api("GET", "/api/channel-map")
 
 
+@app.get("/api/channel-map/files")
+async def read_channel_map_files(q: str = "", status: str = "all", limit: int = 40, offset: int = 0) -> dict[str, Any]:
+    from urllib.parse import urlencode
+
+    query = urlencode({"q": q, "status": status, "limit": limit, "offset": offset})
+    return _media_api("GET", f"/api/channel-map/files?{query}")
+
+
 @app.put("/api/channel-map")
 async def save_channel_map(payload: dict[str, Any]) -> dict[str, Any]:
     return _media_api("PUT", "/api/channel-map", payload)

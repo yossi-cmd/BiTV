@@ -71,6 +71,10 @@ fun SetupScreen(api: Api, onReady: () -> Unit) {
     var intervalHours by remember { mutableStateOf(6) }
     var mapStatus by remember { mutableStateOf<String?>(null) }
     var mapRunning by remember { mutableStateOf(false) }
+    var mapQuery by remember { mutableStateOf("") }
+    var mapFilter by remember { mutableStateOf("all") }
+    var mapFiles by remember { mutableStateOf<List<JSONObject>>(emptyList()) }
+    var mapFileTotal by remember { mutableStateOf(0) }
     var sourceQuery by remember { mutableStateOf("") }
     val scope = rememberCoroutineScope()
 
@@ -319,6 +323,37 @@ fun SetupScreen(api: Api, onReady: () -> Unit) {
                 }
             }
             mapStatus?.let { Text(it, color = Soft, fontSize = 13.sp) }
+            Text("תוצאות המיפוי", color = Color.White, fontSize = 15.sp, fontWeight = FontWeight.SemiBold)
+            SecretField("חיפוש בקובץ או בשם שמופה", mapQuery, saved = false) { mapQuery = it }
+            Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                listOf("all" to "הכל", "mapped" to "ממופים", "rejected" to "לא הותאמו", "pending" to "ממתינים").forEach { (value, label) ->
+                    SecondaryButton(label, selected = mapFilter == value) { mapFilter = value }
+                }
+            }
+            SecondaryButton("הצג תוצאות") {
+                scope.launch {
+                    val result = withContext(Dispatchers.IO) { runCatching { api.channelMapFiles(mapQuery, mapFilter) } }
+                    result.onSuccess {
+                        mapFileTotal = it.optInt("total")
+                        mapFiles = jsonObjects(it.optJSONArray("items"))
+                    }.onFailure { message = it.message }
+                }
+            }
+            if (mapFiles.isNotEmpty()) {
+                Text("מוצגים ${mapFiles.size} מתוך $mapFileTotal", color = Muted, fontSize = 12.sp)
+            }
+            mapFiles.forEach { item ->
+                Column(
+                    Modifier
+                        .fillMaxWidth()
+                        .background(Color.Black.copy(alpha = 0.25f))
+                        .padding(10.dp),
+                    verticalArrangement = Arrangement.spacedBy(4.dp),
+                ) {
+                    Text(item.optString("file_name").ifBlank { "בלי שם קובץ" }, color = Color.White, fontSize = 13.sp)
+                    Text(channelMapFileLine(item), color = Soft, fontSize = 12.sp)
+                }
+            }
             LaunchedEffect(mapRunning) {
                 while (mapRunning) {
                     val result = withContext(Dispatchers.IO) { runCatching { api.channelMap() } }
@@ -358,6 +393,26 @@ fun SetupScreen(api: Api, onReady: () -> Unit) {
         }
         Spacer(Modifier.height(12.dp))
     }
+}
+
+private fun jsonObjects(array: JSONArray?): List<JSONObject> {
+    if (array == null) return emptyList()
+    return (0 until array.length()).mapNotNull { array.optJSONObject(it) }
+}
+
+private fun channelMapFileLine(item: JSONObject): String {
+    val pending = item.optString("mapped_at").isBlank() || item.optString("mapped_at") == "null"
+    if (pending) return "עדיין לא מופה"
+    if (!item.optBoolean("belongs")) return "לא הותאם לכותרת"
+    val title = item.optString("tmdb_title").ifBlank { item.optString("parsed_title") }
+    val season = item.optInt("season")
+    val episode = item.optInt("episode")
+    val episodeName = item.optString("episode_name")
+    val place = if (season > 0 && episode > 0) "עונה $season פרק $episode" else "סרט"
+    val quality = item.optString("quality").ifBlank { "unknown" }
+    val matcher = if (item.optString("matcher") == "gemini") "Gemini" else "פירוק שם"
+    val name = if (episodeName.isNotBlank() && episodeName != "null") " · $episodeName" else ""
+    return "$title · $place$name · $quality · $matcher"
 }
 
 private fun jsonStrings(array: JSONArray?): List<String> {

@@ -55,6 +55,11 @@ class Api(private val baseUrl: String) {
 
     fun channelMap(): JSONObject = get("/api/channel-map")
 
+    fun channelMapFiles(query: String, status: String): JSONObject {
+        val encoded = java.net.URLEncoder.encode(query, "UTF-8")
+        return get("/api/channel-map/files?q=$encoded&status=$status&limit=40")
+    }
+
     fun saveChannelMap(sources: List<String>, intervalHours: Int): JSONObject {
         val array = JSONArray()
         sources.forEach { array.put(it) }

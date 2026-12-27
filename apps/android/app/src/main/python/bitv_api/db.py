@@ -800,6 +800,61 @@ def clear_source_cache(conn: sqlite3.Connection) -> None:
     conn.commit()
 
 
+def channel_map_counts(conn: sqlite3.Connection) -> dict[str, int]:
+    row = conn.execute(
+        """
+        SELECT COUNT(*) AS file_count,
+               SUM(CASE WHEN belongs = 1 THEN 1 ELSE 0 END) AS mapped_count,
+               SUM(CASE WHEN mapped_at IS NOT NULL AND belongs = 0 THEN 1 ELSE 0 END) AS rejected_count,
+               SUM(CASE WHEN mapped_at IS NULL THEN 1 ELSE 0 END) AS pending_count
+        FROM channel_files
+        """
+    ).fetchone()
+    return {
+        "file_count": int(row["file_count"] or 0),
+        "mapped_count": int(row["mapped_count"] or 0),
+        "rejected_count": int(row["rejected_count"] or 0),
+        "pending_count": int(row["pending_count"] or 0),
+    }
+
+
+def list_channel_map_files(
+    conn: sqlite3.Connection,
+    query: str = "",
+    status: str = "all",
+    limit: int = 40,
+    offset: int = 0,
+) -> dict[str, Any]:
+    clauses = ["1 = 1"]
+    params: list[Any] = []
+    if status == "mapped":
+        clauses.append("belongs = 1")
+    elif status == "rejected":
+        clauses.append("mapped_at IS NOT NULL AND belongs = 0")
+    elif status == "pending":
+        clauses.append("mapped_at IS NULL")
+    needle = (query or "").strip()
+    if needle:
+        clauses.append("(file_name LIKE ? OR caption LIKE ? OR tmdb_title LIKE ? OR parsed_title LIKE ? OR episode_name LIKE ?)")
+        like = f"%{needle}%"
+        params.extend([like, like, like, like, like])
+    where = " AND ".join(clauses)
+    total = conn.execute(f"SELECT COUNT(*) AS n FROM channel_files WHERE {where}", params).fetchone()["n"]
+    rows = conn.execute(
+        f"""
+        SELECT peer_id, message_id, file_name, caption, parsed_title, episode_name, year,
+               season, episode, quality, kind, media_type, tmdb_id, tmdb_title, belongs,
+               matcher, mapped_at, size_bytes, duration
+        FROM channel_files
+        WHERE {where}
+        ORDER BY belongs DESC, tmdb_title, season, episode, message_id DESC
+        LIMIT ? OFFSET ?
+        """,
+        [*params, max(1, min(limit, 100)), max(0, offset)],
+    ).fetchall()
+    return {"total": int(total or 0), "items": [dict(row) for row in rows]}
+
+
 def reset_channel_mapping(conn: sqlite3.Connection, peer_id: int) -> None:
     conn.execute(
         "UPDATE channel_files SET mapped_at = NULL, belongs = 0, tmdb_id = NULL WHERE peer_id = ?",
