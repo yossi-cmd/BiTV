@@ -1,7 +1,14 @@
 package tv.bitv.phone
 
+import android.content.pm.ActivityInfo
+import android.content.res.Configuration
+import android.os.Build
 import android.os.Bundle
+import android.view.WindowManager
 import androidx.activity.ComponentActivity
+import androidx.core.view.WindowCompat
+import androidx.core.view.WindowInsetsCompat
+import androidx.core.view.WindowInsetsControllerCompat
 import androidx.activity.compose.BackHandler
 import androidx.activity.compose.setContent
 import androidx.lifecycle.ViewModelProvider
@@ -70,8 +77,11 @@ sealed class Screen {
 }
 
 class MainActivity : ComponentActivity() {
+    private var playbackWindow = false
+
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
+        applyWindowMode(playback = false)
         setContent {
             BiTvTheme {
                 val session = remember { ViewModelProvider(this@MainActivity)[SessionState::class.java] }
@@ -79,6 +89,10 @@ class MainActivity : ComponentActivity() {
                 var bootError by session::bootError
                 val api = remember { Api(BitvApp.BASE_URL) }
                 val scope = rememberCoroutineScope()
+
+                LaunchedEffect(screen) {
+                    applyWindowMode(playback = screen is Screen.Player)
+                }
 
                 LaunchedEffect(Unit) {
                     if (session.booted && screen != Screen.Boot) return@LaunchedEffect
@@ -278,6 +292,43 @@ class MainActivity : ComponentActivity() {
                     if (!session.splashFinished) {
                         BrandSplash(onFinished = { session.splashFinished = true })
                     }
+                }
+            }
+        }
+    }
+
+    override fun onWindowFocusChanged(hasFocus: Boolean) {
+        super.onWindowFocusChanged(hasFocus)
+        if (hasFocus) applyWindowMode(playbackWindow)
+    }
+
+    override fun onConfigurationChanged(newConfig: Configuration) {
+        super.onConfigurationChanged(newConfig)
+        applyWindowMode(playbackWindow)
+    }
+
+    private fun applyWindowMode(playback: Boolean) {
+        playbackWindow = playback
+        requestedOrientation = if (playback) {
+            ActivityInfo.SCREEN_ORIENTATION_SENSOR_LANDSCAPE
+        } else {
+            ActivityInfo.SCREEN_ORIENTATION_PORTRAIT
+        }
+        WindowCompat.setDecorFitsSystemWindows(window, !playback)
+        val controller = WindowCompat.getInsetsController(window, window.decorView)
+        if (playback) {
+            controller.hide(WindowInsetsCompat.Type.systemBars())
+            controller.systemBarsBehavior = WindowInsetsControllerCompat.BEHAVIOR_SHOW_TRANSIENT_BARS_BY_SWIPE
+            if (Build.VERSION.SDK_INT >= 28) {
+                window.attributes = window.attributes.apply {
+                    layoutInDisplayCutoutMode = WindowManager.LayoutParams.LAYOUT_IN_DISPLAY_CUTOUT_MODE_SHORT_EDGES
+                }
+            }
+        } else {
+            controller.show(WindowInsetsCompat.Type.systemBars())
+            if (Build.VERSION.SDK_INT >= 28) {
+                window.attributes = window.attributes.apply {
+                    layoutInDisplayCutoutMode = WindowManager.LayoutParams.LAYOUT_IN_DISPLAY_CUTOUT_MODE_DEFAULT
                 }
             }
         }
