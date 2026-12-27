@@ -87,6 +87,23 @@ private fun overallPosition(player: ExoPlayer): Double {
     return before + player.currentPosition.coerceAtLeast(0) / 1000.0
 }
 
+private fun resumePosition(
+    api: Api,
+    prefs: Prefs,
+    mediaType: String,
+    tmdbId: Int,
+    season: Int,
+    episode: Int,
+    startAt: Double,
+): Double {
+    if (startAt > 5) return startAt
+    val local = prefs.watchPosition(mediaType, tmdbId, season, episode)
+    val remote = runCatching { api.progress(mediaType, tmdbId, season, episode) }.getOrNull()
+    if (remote?.optBoolean("completed") == true) return 0.0
+    val remotePosition = remote?.optDouble("position_seconds") ?: 0.0
+    return maxOf(local, remotePosition)
+}
+
 private fun seekOverall(player: ExoPlayer, targetSeconds: Double) {
     var remaining = (targetSeconds * 1000).toLong().coerceAtLeast(0)
     val timeline = player.currentTimeline
@@ -189,9 +206,12 @@ fun PlayerScreen(
 
     LaunchedEffect(parts.joinToString { "${it.sourceKey}:${it.messageId}" }) {
         enabled = prefs.episodeEnabled(mediaType, tmdbId, season, episode)
+        val resumeAt = withContext(Dispatchers.IO) {
+            resumePosition(api, prefs, mediaType, tmdbId, season, episode, startAt)
+        }
         player.setMediaItems(parts.map { MediaItem.fromUri(api.playbackUrl(it)) })
         player.prepare()
-        if (startAt > 5) seekOverall(player, startAt)
+        if (resumeAt > 5) seekOverall(player, resumeAt)
         prepared = true
         reveal()
         runCatching { playFocus.requestFocus() }
@@ -277,19 +297,13 @@ fun PlayerScreen(
             delay(1000)
             val total = overallDuration(player)
             val position = overallPosition(player)
-            if (total > 0 && position - lastSaved >= 5) {
+            if (position >= 2 && (lastSaved == 0.0 || kotlin.math.abs(position - lastSaved) >= 3)) {
                 lastSaved = position
+                val completed = total > 0 && (player.playbackState == Player.STATE_ENDED || position / total >= 0.9)
+                prefs.saveWatchPosition(mediaType, tmdbId, season, episode, position, completed)
                 withContext(Dispatchers.IO) {
                     runCatching {
-                        api.saveProgress(
-                            mediaType,
-                            tmdbId,
-                            season,
-                            episode,
-                            position,
-                            total,
-                            player.playbackState == Player.STATE_ENDED || position / total >= 0.9,
-                        )
+                        api.saveProgress(mediaType, tmdbId, season, episode, position, total, completed)
                     }
                 }
             }

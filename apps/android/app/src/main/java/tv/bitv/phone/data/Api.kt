@@ -283,6 +283,29 @@ class Api(private val baseUrl: String) {
         delete("/api/subtitles/binding?media_type=$mediaType&tmdb_id=$tmdbId&language=$language&season=$season&episode=$episode")
     }
 
+    fun progress(mediaType: String, tmdbId: Int, season: Int, episode: Int): JSONObject? {
+        val json = get("/api/progress?media_type=$mediaType&tmdb_id=$tmdbId&season=$season&episode=$episode")
+        return json.optJSONObject("progress")
+    }
+
+    fun playbackLog(): String {
+        return runCatching { get("/api/playback-log").optString("log") }.getOrDefault("")
+    }
+
+    fun probePlayback(url: String): String {
+        val request = Request.Builder().url(url).header("Range", "bytes=0-64").get().build()
+        client.newCall(request).execute().use { response ->
+            val type = response.header("Content-Type").orEmpty()
+            val body = response.body?.bytes() ?: ByteArray(0)
+            val preview = if (type.contains("json") || type.startsWith("text")) {
+                body.toString(Charsets.UTF_8).take(400)
+            } else {
+                "bytes=${body.size}"
+            }
+            return "HTTP ${response.code} $type $preview"
+        }
+    }
+
     fun saveProgress(
         mediaType: String,
         tmdbId: Int,

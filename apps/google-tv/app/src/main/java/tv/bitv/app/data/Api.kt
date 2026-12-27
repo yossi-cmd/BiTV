@@ -266,6 +266,11 @@ class Api(private val baseUrl: String) {
         }
     }
 
+    fun progress(mediaType: String, tmdbId: Int, season: Int, episode: Int): JSONObject? {
+        val json = get("/api/progress?media_type=$mediaType&tmdb_id=$tmdbId&season=$season&episode=$episode")
+        return json.optJSONObject("progress")
+    }
+
     fun saveProgress(
         mediaType: String,
         tmdbId: Int,

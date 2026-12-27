@@ -108,6 +108,15 @@ class Prefs(context: Context) {
         return next
     }
 
+    fun watchPosition(mediaType: String, tmdbId: Int, season: Int, episode: Int): Double {
+        return prefs.getString(progressKey(mediaType, tmdbId, season, episode), null)?.toDoubleOrNull() ?: 0.0
+    }
+
+    fun saveWatchPosition(mediaType: String, tmdbId: Int, season: Int, episode: Int, position: Double, completed: Boolean) {
+        val key = progressKey(mediaType, tmdbId, season, episode)
+        prefs.edit().putString(key, if (completed) "0" else position.toString()).apply()
+    }
+
     private fun readOffset(key: String): Double? {
         val raw = prefs.getString(key, null) ?: return null
         return raw.toDoubleOrNull()
@@ -135,5 +144,7 @@ class Prefs(context: Context) {
         private fun seasonOffsetKey(tmdbId: Int, season: Int) = "bitv.subtitleOffset.tv.$tmdbId.s$season"
         private fun episodeOffsetKey(mediaType: String, tmdbId: Int, season: Int, episode: Int) =
             "bitv.subtitleOffset.$mediaType.$tmdbId.$season.$episode"
+        private fun progressKey(mediaType: String, tmdbId: Int, season: Int, episode: Int) =
+            "bitv.progress.$mediaType.$tmdbId.$season.$episode"
     }
 }

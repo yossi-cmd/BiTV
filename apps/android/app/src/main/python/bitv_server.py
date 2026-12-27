@@ -20,6 +20,7 @@ from bitv_api.db import (
     get_source_cache,
     get_subtitle_binding,
     list_recent_progress,
+    get_watch_progress,
     list_watch_progress,
     source_cache_key,
     upsert_playback_binding,
@@ -123,6 +124,16 @@ class Runtime:
             raise ApiError(400, "חסרים מפתחות טלגרם")
         if not await self.telegram.client.is_user_authorized():
             raise ApiError(401, "צריך להתחבר לטלגרם")
+
+
+def _write_playback_log(message: str) -> None:
+    try:
+        DATA_DIR.mkdir(parents=True, exist_ok=True)
+        path = DATA_DIR / "playback.log"
+        previous = path.read_text(encoding="utf-8") if path.exists() else ""
+        path.write_text((previous + message + "\n")[-12000:], encoding="utf-8")
+    except Exception:
+        traceback.print_exc()
 
 
 def runtime() -> Runtime:
@@ -587,6 +598,24 @@ async def handle_api(method: str, path: str, query: dict[str, str], body: dict[s
             },
         )
         return 200, {"ok": True, "progress": saved}
+
+    if method == "GET" and path == "/api/progress":
+        media_type = query.get("media_type") or ""
+        if media_type not in {"movie", "tv"}:
+            raise ApiError(400, "Unsupported media type")
+        saved = get_watch_progress(
+            rt.conn,
+            media_type,
+            int(query.get("tmdb_id") or 0),
+            int(query.get("season") or 0),
+            int(query.get("episode") or 0),
+        )
+        return 200, {"progress": saved}
+
+    if method == "GET" and path == "/api/playback-log":
+        log_path = DATA_DIR / "playback.log"
+        text = log_path.read_text(encoding="utf-8") if log_path.exists() else ""
+        return 200, {"log": text[-8000:]}
 
     if method == "GET" and len(parts) == 5 and parts[:2] == ["api", "titles"] and parts[4] == "sources":
         media_type = parts[2]
@@ -1096,8 +1125,8 @@ class BitvHandler(BaseHTTPRequestHandler):
         finally:
             try:
                 future.result(timeout=5)
-            except Exception:
-                pass
+            except Exception as exc:
+                _write_playback_log(f"stream failed start={start} end={end}: {exc}\n{traceback.format_exc()}")
 
 
 async def _boot() -> None:

@@ -21,6 +21,7 @@ from .db import (
     get_source_cache,
     get_subtitle_binding,
     list_recent_progress,
+    get_watch_progress,
     list_watch_progress,
     source_cache_key,
     upsert_playback_binding,
@@ -384,6 +385,18 @@ async def save_progress(update: ProgressUpdate) -> dict[str, Any]:
         raise HTTPException(status_code=400, detail="Unsupported media type")
     saved = upsert_watch_progress(conn, update.model_dump())
     return {"ok": True, "progress": saved}
+
+
+@app.get("/api/progress")
+async def read_progress(
+    media_type: str,
+    tmdb_id: int,
+    season: int = 0,
+    episode: int = 0,
+) -> dict[str, Any]:
+    if media_type not in {"movie", "tv"}:
+        raise HTTPException(status_code=400, detail="Unsupported media type")
+    return {"progress": get_watch_progress(conn, media_type, tmdb_id, season, episode)}
 
 
 def _binding_scope(media_type: str, season: int | None, episode: int | None) -> tuple[int, int]:

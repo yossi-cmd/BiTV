@@ -133,6 +133,10 @@ export const api = {
       `/api/subtitles/binding?media_type=${mediaType}&tmdb_id=${tmdbId}&language=${language}&season=${season}&episode=${episode}`,
       { method: "DELETE" },
     ),
+  progress: (mediaType: string, tmdbId: number, season = 0, episode = 0) =>
+    request<{ progress: { position_seconds: number; duration_seconds: number; completed: boolean } | null }>(
+      `/api/progress?media_type=${mediaType}&tmdb_id=${tmdbId}&season=${season}&episode=${episode}`,
+    ),
   saveProgress: (payload: import("./types").ProgressUpdate) =>
     request<{ ok: boolean }>(`/api/progress`, {
       method: "POST",
