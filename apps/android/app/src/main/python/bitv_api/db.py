@@ -86,6 +86,58 @@ CREATE TABLE IF NOT EXISTS subtitle_bindings (
     updated_at TEXT NOT NULL,
     PRIMARY KEY (media_type, tmdb_id, season, episode, language)
 );
+
+CREATE TABLE IF NOT EXISTS channel_map_config (
+    id INTEGER PRIMARY KEY CHECK (id = 1),
+    sources TEXT NOT NULL DEFAULT '',
+    interval_hours INTEGER NOT NULL DEFAULT 6
+);
+
+CREATE TABLE IF NOT EXISTS channel_maps (
+    source_ref TEXT PRIMARY KEY,
+    peer_id INTEGER,
+    title TEXT,
+    status TEXT NOT NULL DEFAULT 'idle',
+    scan_cursor INTEGER NOT NULL DEFAULT 0,
+    last_message_id INTEGER NOT NULL DEFAULT 0,
+    file_count INTEGER NOT NULL DEFAULT 0,
+    mapped_count INTEGER NOT NULL DEFAULT 0,
+    last_full_at TEXT,
+    last_update_at TEXT,
+    error TEXT
+);
+
+CREATE TABLE IF NOT EXISTS channel_files (
+    peer_id INTEGER NOT NULL,
+    message_id INTEGER NOT NULL,
+    source_ref TEXT NOT NULL,
+    document_id INTEGER,
+    file_name TEXT,
+    caption TEXT,
+    mime_type TEXT,
+    size_bytes INTEGER,
+    duration INTEGER,
+    width INTEGER,
+    height INTEGER,
+    message_date TEXT,
+    parsed_title TEXT,
+    episode_name TEXT,
+    year INTEGER,
+    season INTEGER,
+    episode INTEGER,
+    quality TEXT,
+    kind TEXT,
+    media_type TEXT,
+    tmdb_id INTEGER,
+    tmdb_title TEXT,
+    belongs INTEGER NOT NULL DEFAULT 0,
+    matcher TEXT,
+    mapped_at TEXT,
+    PRIMARY KEY (peer_id, message_id)
+);
+
+CREATE INDEX IF NOT EXISTS channel_files_lookup
+    ON channel_files (media_type, tmdb_id, season, episode, belongs);
 """
 
 
@@ -544,3 +596,213 @@ def get_season(conn: sqlite3.Connection, tmdb_show_id: int, season_number: int) 
         "payload": json.loads(row["payload_json"] or "{}"),
         "fetched_at": row["fetched_at"],
     }
+
+
+def get_channel_map_config(conn: sqlite3.Connection) -> dict[str, Any]:
+    row = conn.execute("SELECT sources, interval_hours FROM channel_map_config WHERE id = 1").fetchone()
+    if not row:
+        return {"sources": [], "interval_hours": 6}
+    sources = [part.strip() for part in str(row["sources"] or "").split(",") if part.strip()]
+    return {"sources": sources, "interval_hours": int(row["interval_hours"] or 0)}
+
+
+def save_channel_map_config(conn: sqlite3.Connection, sources: list[str], interval_hours: int) -> dict[str, Any]:
+    cleaned = []
+    seen: set[str] = set()
+    for item in sources:
+        value = str(item or "").strip()
+        if value and value not in seen:
+            seen.add(value)
+            cleaned.append(value)
+    hours = max(0, int(interval_hours))
+    conn.execute(
+        """
+        INSERT INTO channel_map_config (id, sources, interval_hours)
+        VALUES (1, ?, ?)
+        ON CONFLICT(id) DO UPDATE SET sources = excluded.sources, interval_hours = excluded.interval_hours
+        """,
+        (",".join(cleaned), hours),
+    )
+    conn.commit()
+    return {"sources": cleaned, "interval_hours": hours}
+
+
+def list_channel_maps(conn: sqlite3.Connection) -> list[dict[str, Any]]:
+    rows = conn.execute("SELECT * FROM channel_maps ORDER BY title, source_ref").fetchall()
+    return [dict(row) for row in rows]
+
+
+def upsert_channel_map(conn: sqlite3.Connection, record: dict[str, Any]) -> None:
+    current = conn.execute("SELECT * FROM channel_maps WHERE source_ref = ?", (record["source_ref"],)).fetchone()
+    merged = dict(current) if current else {}
+    merged.update(record)
+    conn.execute(
+        """
+        INSERT INTO channel_maps (
+            source_ref, peer_id, title, status, scan_cursor, last_message_id,
+            file_count, mapped_count, last_full_at, last_update_at, error
+        ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
+        ON CONFLICT(source_ref) DO UPDATE SET
+            peer_id = excluded.peer_id,
+            title = excluded.title,
+            status = excluded.status,
+            scan_cursor = excluded.scan_cursor,
+            last_message_id = excluded.last_message_id,
+            file_count = excluded.file_count,
+            mapped_count = excluded.mapped_count,
+            last_full_at = excluded.last_full_at,
+            last_update_at = excluded.last_update_at,
+            error = excluded.error
+        """,
+        (
+            merged["source_ref"],
+            merged.get("peer_id"),
+            merged.get("title"),
+            merged.get("status") or "idle",
+            int(merged.get("scan_cursor") or 0),
+            int(merged.get("last_message_id") or 0),
+            int(merged.get("file_count") or 0),
+            int(merged.get("mapped_count") or 0),
+            merged.get("last_full_at"),
+            merged.get("last_update_at"),
+            merged.get("error"),
+        ),
+    )
+    conn.commit()
+
+
+def upsert_channel_file(conn: sqlite3.Connection, record: dict[str, Any]) -> None:
+    conn.execute(
+        """
+        INSERT INTO channel_files (
+            peer_id, message_id, source_ref, document_id, file_name, caption, mime_type,
+            size_bytes, duration, width, height, message_date, parsed_title, episode_name,
+            year, season, episode, quality, kind, media_type, tmdb_id, tmdb_title,
+            belongs, matcher, mapped_at
+        ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
+        ON CONFLICT(peer_id, message_id) DO UPDATE SET
+            source_ref = excluded.source_ref,
+            document_id = excluded.document_id,
+            file_name = excluded.file_name,
+            caption = excluded.caption,
+            mime_type = excluded.mime_type,
+            size_bytes = excluded.size_bytes,
+            duration = excluded.duration,
+            width = excluded.width,
+            height = excluded.height,
+            message_date = excluded.message_date,
+            parsed_title = COALESCE(excluded.parsed_title, channel_files.parsed_title),
+            episode_name = COALESCE(excluded.episode_name, channel_files.episode_name),
+            year = COALESCE(excluded.year, channel_files.year),
+            season = COALESCE(excluded.season, channel_files.season),
+            episode = COALESCE(excluded.episode, channel_files.episode),
+            quality = COALESCE(excluded.quality, channel_files.quality),
+            kind = COALESCE(excluded.kind, channel_files.kind),
+            media_type = COALESCE(excluded.media_type, channel_files.media_type),
+            tmdb_id = COALESCE(excluded.tmdb_id, channel_files.tmdb_id),
+            tmdb_title = COALESCE(excluded.tmdb_title, channel_files.tmdb_title),
+            belongs = CASE WHEN excluded.mapped_at IS NULL THEN channel_files.belongs ELSE excluded.belongs END,
+            matcher = COALESCE(excluded.matcher, channel_files.matcher),
+            mapped_at = COALESCE(excluded.mapped_at, channel_files.mapped_at)
+        """,
+        (
+            int(record["peer_id"]),
+            int(record["message_id"]),
+            record["source_ref"],
+            record.get("document_id"),
+            record.get("file_name"),
+            record.get("caption"),
+            record.get("mime_type"),
+            record.get("size_bytes"),
+            record.get("duration"),
+            record.get("width"),
+            record.get("height"),
+            record.get("message_date"),
+            record.get("parsed_title"),
+            record.get("episode_name"),
+            record.get("year"),
+            record.get("season"),
+            record.get("episode"),
+            record.get("quality"),
+            record.get("kind"),
+            record.get("media_type"),
+            record.get("tmdb_id"),
+            record.get("tmdb_title"),
+            1 if record.get("belongs") else 0,
+            record.get("matcher"),
+            record.get("mapped_at"),
+        ),
+    )
+    conn.commit()
+
+
+def list_unmapped_channel_files(conn: sqlite3.Connection, peer_id: int, limit: int = 20) -> list[dict[str, Any]]:
+    rows = conn.execute(
+        """
+        SELECT * FROM channel_files
+        WHERE peer_id = ? AND mapped_at IS NULL
+        ORDER BY message_id DESC
+        LIMIT ?
+        """,
+        (peer_id, limit),
+    ).fetchall()
+    return [dict(row) for row in rows]
+
+
+def count_channel_files(conn: sqlite3.Connection, peer_id: int) -> tuple[int, int]:
+    row = conn.execute(
+        """
+        SELECT COUNT(*) AS file_count,
+               SUM(CASE WHEN belongs = 1 THEN 1 ELSE 0 END) AS mapped_count
+        FROM channel_files WHERE peer_id = ?
+        """,
+        (peer_id,),
+    ).fetchone()
+    return int(row["file_count"] or 0), int(row["mapped_count"] or 0)
+
+
+def lookup_channel_files(
+    conn: sqlite3.Connection,
+    media_type: str,
+    tmdb_id: int,
+    peer_ids: list[int],
+    season: int | None = None,
+    episode: int | None = None,
+) -> list[dict[str, Any]]:
+    if not peer_ids:
+        return []
+    placeholders = ",".join("?" for _ in peer_ids)
+    sql = f"""
+        SELECT * FROM channel_files
+        WHERE belongs = 1 AND media_type = ? AND tmdb_id = ? AND peer_id IN ({placeholders})
+    """
+    params: list[Any] = [media_type, tmdb_id, *peer_ids]
+    if season is not None:
+        sql += " AND (season = ? OR kind = 'extra')"
+        params.append(season)
+    if episode is not None:
+        sql += " AND episode = ?"
+        params.append(episode)
+    rows = conn.execute(sql, params).fetchall()
+    return [dict(row) for row in rows]
+
+
+def delete_missing_channel_files(conn: sqlite3.Connection, peer_id: int, seen_ids: set[int]) -> None:
+    rows = conn.execute("SELECT message_id FROM channel_files WHERE peer_id = ?", (peer_id,)).fetchall()
+    stale = [int(row["message_id"]) for row in rows if int(row["message_id"]) not in seen_ids]
+    for message_id in stale:
+        conn.execute("DELETE FROM channel_files WHERE peer_id = ? AND message_id = ?", (peer_id, message_id))
+    conn.commit()
+
+
+def clear_source_cache(conn: sqlite3.Connection) -> None:
+    conn.execute("DELETE FROM source_cache")
+    conn.commit()
+
+
+def reset_channel_mapping(conn: sqlite3.Connection, peer_id: int) -> None:
+    conn.execute(
+        "UPDATE channel_files SET mapped_at = NULL, belongs = 0, tmdb_id = NULL WHERE peer_id = ?",
+        (peer_id,),
+    )
+    conn.commit()

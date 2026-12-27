@@ -21,6 +21,8 @@ import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
+import org.json.JSONArray
+import org.json.JSONObject
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
@@ -65,6 +67,10 @@ fun SetupScreen(api: Api, onReady: () -> Unit) {
     var codeSent by remember { mutableStateOf(false) }
     var dialogs by remember { mutableStateOf<List<TelegramDialog>>(emptyList()) }
     var selected by remember { mutableStateOf<Set<String>>(emptySet()) }
+    var mapped by remember { mutableStateOf<Set<String>>(emptySet()) }
+    var intervalHours by remember { mutableStateOf(6) }
+    var mapStatus by remember { mutableStateOf<String?>(null) }
+    var mapRunning by remember { mutableStateOf(false) }
     var sourceQuery by remember { mutableStateOf("") }
     val scope = rememberCoroutineScope()
 
@@ -240,6 +246,102 @@ fun SetupScreen(api: Api, onReady: () -> Unit) {
             }
         }
 
+        Section("מיפוי ערוץ") {
+            Text(
+                "אפשר למפות ערוץ פעם אחת. האפליקציה סורקת את קבצי הווידאו, מפרקת שם, עונה, פרק, שנה ואיכות, ומאמתת מול TMDB. אם המיפוי לא מוצא מקור, החיפוש הרגיל ממשיך לעבוד.",
+                color = Muted,
+                fontSize = 14.sp,
+            )
+            val mapChoices = dialogs.filter { it.enterAs in selected }.ifEmpty {
+                selected.map { TelegramDialog(title = it, kind = "", enterAs = it, username = null, noforwards = false) }
+            }
+            mapChoices.forEach { dialog ->
+                val checked = dialog.enterAs in mapped
+                TouchSurface(
+                    onClick = { mapped = if (checked) mapped - dialog.enterAs else mapped + dialog.enterAs },
+                    modifier = Modifier.fillMaxWidth(),
+                ) {
+                    Row(
+                        Modifier
+                            .fillMaxWidth()
+                            .background(if (checked) Color.White.copy(alpha = 0.12f) else Color.Black.copy(alpha = 0.25f))
+                            .padding(10.dp),
+                    ) {
+                        Text(dialog.title, color = Color.White, fontSize = 14.sp, modifier = Modifier.weight(1f))
+                        Text(if (checked) "ממופה" else "מפה", color = Muted, fontSize = 13.sp)
+                    }
+                }
+            }
+            Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                listOf(0 to "ידני", 1 to "כל שעה", 6 to "כל 6 שעות", 24 to "כל יום").forEach { (hours, label) ->
+                    SecondaryButton(label, selected = intervalHours == hours) { intervalHours = hours }
+                }
+            }
+            PrimaryButton("שמור מיפוי") {
+                scope.launch {
+                    val result = withContext(Dispatchers.IO) {
+                        runCatching { api.saveChannelMap(mapped.toList(), intervalHours) }
+                    }
+                    result.onSuccess {
+                        message = "הגדרות המיפוי נשמרו."
+                        mapStatus = channelMapSummary(it)
+                    }.onFailure { message = it.message }
+                }
+            }
+            PrimaryButton(if (mapRunning) "המיפוי רץ" else "מפה עכשיו", enabled = !mapRunning && mapped.isNotEmpty()) {
+                scope.launch {
+                    val saved = withContext(Dispatchers.IO) {
+                        runCatching { api.saveChannelMap(mapped.toList(), intervalHours) }
+                    }
+                    if (saved.isFailure) {
+                        message = saved.exceptionOrNull()?.message
+                        return@launch
+                    }
+                    val started = withContext(Dispatchers.IO) { runCatching { api.scanChannelMap(full = false) } }
+                    started.onSuccess {
+                        mapRunning = true
+                        mapStatus = "המיפוי התחיל."
+                    }.onFailure { message = it.message }
+                }
+            }
+            SecondaryButton("מיפוי מחדש של כל הערוץ") {
+                scope.launch {
+                    val started = withContext(Dispatchers.IO) {
+                        runCatching {
+                            api.saveChannelMap(mapped.toList(), intervalHours)
+                            api.scanChannelMap(full = true)
+                        }
+                    }
+                    started.onSuccess {
+                        mapRunning = true
+                        mapStatus = "מיפוי מחדש התחיל."
+                    }.onFailure { message = it.message }
+                }
+            }
+            mapStatus?.let { Text(it, color = Soft, fontSize = 13.sp) }
+            LaunchedEffect(mapRunning) {
+                while (mapRunning) {
+                    val result = withContext(Dispatchers.IO) { runCatching { api.channelMap() } }
+                    result.onSuccess {
+                        mapStatus = channelMapSummary(it)
+                        mapRunning = it.optBoolean("running")
+                        mapped = jsonStrings(it.optJSONArray("sources")).toSet().ifEmpty { mapped }
+                        intervalHours = it.optInt("interval_hours", intervalHours)
+                    }
+                    if (mapRunning) kotlinx.coroutines.delay(1500)
+                }
+            }
+            LaunchedEffect(Unit) {
+                val result = withContext(Dispatchers.IO) { runCatching { api.channelMap() } }
+                result.onSuccess {
+                    mapped = jsonStrings(it.optJSONArray("sources")).toSet()
+                    intervalHours = it.optInt("interval_hours", 6)
+                    mapRunning = it.optBoolean("running")
+                    mapStatus = channelMapSummary(it)
+                }
+            }
+        }
+
         val setupContext = LocalContext.current
         val lastPlaybackError = remember { Prefs(setupContext).playbackError() }
         if (!lastPlaybackError.isNullOrBlank()) {
@@ -255,6 +357,31 @@ fun SetupScreen(api: Api, onReady: () -> Unit) {
             Text("כדי לצפות צריך מפתחות, חיבור לטלגרם, ובחירת מקורות.", color = Muted, fontSize = 14.sp)
         }
         Spacer(Modifier.height(12.dp))
+    }
+}
+
+private fun jsonStrings(array: JSONArray?): List<String> {
+    if (array == null) return emptyList()
+    return (0 until array.length()).map { array.optString(it) }.filter { it.isNotBlank() }
+}
+
+private fun channelMapSummary(payload: JSONObject): String {
+    val channels = payload.optJSONArray("channels") ?: return "עדיין אין מיפוי שמור."
+    if (channels.length() == 0) return "עדיין אין מיפוי שמור."
+    return (0 until channels.length()).joinToString("\n") { index ->
+        val item = channels.optJSONObject(index) ?: JSONObject()
+        val title = item.optString("title").ifBlank { item.optString("source_ref") }
+        val status = when (item.optString("status")) {
+            "scanning" -> "סורק"
+            "updating" -> "מעדכן"
+            "mapping" -> "ממפה"
+            "ready" -> "מוכן"
+            "error" -> "שגיאה"
+            else -> item.optString("status")
+        }
+        val error = item.optString("error")
+        val counts = "${item.optInt("mapped_count")} ממופים מתוך ${item.optInt("file_count")}"
+        if (error.isNotBlank() && error != "null") "$title · $status · $counts · $error" else "$title · $status · $counts"
     }
 }
 

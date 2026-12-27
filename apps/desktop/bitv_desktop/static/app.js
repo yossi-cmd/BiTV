@@ -351,11 +351,77 @@ $("load-sources-btn").addEventListener("click", (event) =>
     const payload = await api("/api/telegram/sources");
     state.sources = payload.sources || [];
     renderSources();
+    refreshMap();
     showMessage("sources-message", `נטענו ${payload.count} מקורות.`);
   }).catch((err) => showMessage("sources-message", err.message, false))
 );
 
 $("source-search").addEventListener("input", renderSources);
+
+function selectedMapSources() {
+  return [...document.querySelectorAll("#map-list input[type=checkbox]:checked")].map((input) => input.dataset.source);
+}
+
+function renderMap(payload) {
+  const selected = new Set(payload.sources || []);
+  const sources = state.sources.filter((item) => item.selected || selected.has(item.enter_as));
+  $("map-list").innerHTML = sources
+    .map((item) => {
+      const checked = selected.has(item.enter_as) ? "checked" : "";
+      return `<label class="source-item">
+        <span><strong>${item.title || item.enter_as}</strong></span>
+        <input type="checkbox" data-source="${item.enter_as}" ${checked} />
+      </label>`;
+    })
+    .join("");
+  $("map-interval").value = String(payload.interval_hours ?? 6);
+  const lines = (payload.channels || []).map((item) => {
+    const title = item.title || item.source_ref;
+    return `${title}: ${item.status}, ${item.mapped_count || 0}/${item.file_count || 0}`;
+  });
+  showMessage("map-message", payload.running ? "המיפוי רץ..." : lines.join(" · "));
+}
+
+async function refreshMap() {
+  try {
+    renderMap(await api("/api/channel-map"));
+  } catch (err) {
+    showMessage("map-message", err.message, false);
+  }
+}
+
+$("save-map-btn").addEventListener("click", async () => {
+  try {
+    const payload = await api("/api/channel-map", {
+      method: "PUT",
+      body: JSON.stringify({ sources: selectedMapSources(), interval_hours: Number($("map-interval").value) }),
+    });
+    renderMap(payload);
+    showMessage("map-message", "הגדרות המיפוי נשמרו.");
+  } catch (err) {
+    showMessage("map-message", err.message, false);
+  }
+});
+
+$("scan-map-btn").addEventListener("click", async () => {
+  try {
+    await api("/api/channel-map", {
+      method: "PUT",
+      body: JSON.stringify({ sources: selectedMapSources(), interval_hours: Number($("map-interval").value) }),
+    });
+    renderMap(await api("/api/channel-map/scan", { method: "POST", body: JSON.stringify({ full: false }) }));
+  } catch (err) {
+    showMessage("map-message", err.message, false);
+  }
+});
+
+$("rescan-map-btn").addEventListener("click", async () => {
+  try {
+    renderMap(await api("/api/channel-map/scan", { method: "POST", body: JSON.stringify({ full: true }) }));
+  } catch (err) {
+    showMessage("map-message", err.message, false);
+  }
+});
 
 $("save-sources-btn").addEventListener("click", async () => {
   const selected = [...document.querySelectorAll("#sources-list input[type=checkbox]:checked")].map(

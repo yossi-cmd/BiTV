@@ -1,5 +1,6 @@
 from __future__ import annotations
 
+import asyncio
 import json
 from contextlib import asynccontextmanager
 from typing import Any
@@ -10,6 +11,7 @@ from fastapi.responses import FileResponse, PlainTextResponse, StreamingResponse
 from pydantic import BaseModel, Field
 
 from .ai_matcher import FileMatcher
+from .channel_map import ChannelMapper
 from .apk_info import apk_version
 from .catalog import CatalogService
 from .config import ROOT, load_settings
@@ -40,6 +42,8 @@ catalog = CatalogService(tmdb, conn)
 telegram = TelegramService(settings)
 matcher = FileMatcher(settings, conn)
 subtitles = SubtitleService(settings)
+channel_map = ChannelMapper(settings, conn, telegram, tmdb, catalog)
+map_scheduler: asyncio.Task | None = None
 TV_APK_DIR = ROOT / "apps" / "google-tv" / "app" / "build" / "outputs" / "apk" / "debug"
 TV_APK_RELEASE = ROOT / "releases" / "BiTV-TV.apk"
 
@@ -53,8 +57,13 @@ def _tv_apk_file():
 
 @asynccontextmanager
 async def lifespan(_: FastAPI):
+    global map_scheduler
     await telegram.start()
+    map_scheduler = asyncio.create_task(channel_map.scheduler())
     yield
+    if map_scheduler:
+        map_scheduler.cancel()
+    await channel_map.aclose()
     await telegram.stop()
     await tmdb.aclose()
     await matcher.aclose()
@@ -454,6 +463,24 @@ async def _sources_payload(
     episode: int | None = None,
 ) -> dict[str, Any]:
     title = await catalog.get_title(media_type, tmdb_id)
+    mapped = await channel_map.lookup(media_type, tmdb_id, season, episode)
+    if mapped:
+        seasons = []
+        if media_type == "tv":
+            seasons = (await catalog.show_catalog(tmdb_id))["seasons"]
+        payload = {
+            "title": {"media_type": media_type, "tmdb_id": tmdb_id, "title": title["title"]},
+            "sources": mapped,
+            "groups": matcher.group(mapped, seasons),
+            "matcher": "channel-map",
+        }
+        payload["playback"] = await _resolve_playback(
+            media_type, tmdb_id, payload["sources"], season=season, episode=episode
+        )
+        payload["binding"] = get_playback_binding(
+            conn, media_type, tmdb_id, *_binding_scope(media_type, season, episode)
+        )
+        return payload
     cache_key = source_cache_key(media_type, tmdb_id, season, episode)
     cached = get_source_cache(conn, cache_key)
     if cached:
@@ -480,6 +507,30 @@ async def _sources_payload(
         conn, media_type, tmdb_id, *_binding_scope(media_type, season, episode)
     )
     return payload
+
+
+class ChannelMapPayload(BaseModel):
+    sources: list[str] = Field(default_factory=list)
+    interval_hours: int = 6
+
+
+class ChannelMapScanPayload(BaseModel):
+    full: bool = False
+
+
+@app.get("/api/channel-map")
+async def read_channel_map() -> dict[str, Any]:
+    return channel_map.status()
+
+
+@app.put("/api/channel-map")
+async def save_channel_map(payload: ChannelMapPayload) -> dict[str, Any]:
+    return channel_map.save(payload.sources, payload.interval_hours)
+
+
+@app.post("/api/channel-map/scan")
+async def scan_channel_map(payload: ChannelMapScanPayload) -> dict[str, Any]:
+    return channel_map.start(full=payload.full)
 
 
 @app.get("/api/titles/{media_type}/{tmdb_id}/sources")
