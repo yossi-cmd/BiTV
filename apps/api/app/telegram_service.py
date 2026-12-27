@@ -206,6 +206,7 @@ class TelegramService:
                 extra.extend(
                     [
                         f"{title} ע{season}פ{episode}",
+                        f"{title} ע{season}",
                         f"{title} S{season:02d}E{episode:02d}",
                         f"{title} עונה {season} פרק {episode}",
                     ]

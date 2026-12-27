@@ -8,7 +8,10 @@ SEASON_EPISODE_RE = re.compile(
     r"(?:s|season|עונה)\s*0*(\d{1,2})\s*(?:e|x|episode|פרק)\s*0*(\d{1,3})",
     re.IGNORECASE,
 )
-HEBREW_SHORT_SE_RE = re.compile(r"ע\s*0*(\d{1,2})\s*פ\s*0*(\d{1,3})")
+# ע33פ2, ע33_פ2, and ע33_2027פ2: a year or other separator may sit between the season and the episode.
+HEBREW_SHORT_SE_RE = re.compile(
+    r"ע\s*0*(\d{1,2})(?:[\s._\-]*(?:19|20)\d{2})?[\s._\-]*פ\s*0*(\d{1,3})(?!\d)"
+)
 BARE_SE_RE = re.compile(r"(?<!\d)(\d{1,2})\s*[-xX]\s*(\d{1,3})(?!\d)")
 SEASON_ONLY_RE = re.compile(r"(?:season|עונה)\s*0*(\d{1,2})", re.IGNORECASE)
 EPISODE_ONLY_RE = re.compile(r"(?:e|episode|פרק)\s*0*(\d{1,3})", re.IGNORECASE)
@@ -30,16 +33,21 @@ class ParsedMediaHint:
 
 def parse_media_text(*parts: str | None) -> ParsedMediaHint:
     text = clean_title(" ".join(part for part in parts if part).strip())
-    year_match = YEAR_RE.search(text)
+    # Filenames join words with underscores. Season markers are matched after those become spaces.
+    match_text = re.sub(r"_+", " ", text)
     season_episode = (
-        SEASON_EPISODE_RE.search(text)
-        or HEBREW_SHORT_SE_RE.search(text)
-        or BARE_SE_RE.search(text)
+        SEASON_EPISODE_RE.search(match_text)
+        or HEBREW_SHORT_SE_RE.search(match_text)
+        or BARE_SE_RE.search(match_text)
     )
-    season_only = None if season_episode else SEASON_ONLY_RE.search(text)
-    episode_only = None if season_episode else EPISODE_ONLY_RE.search(text)
-    quality_match = QUALITY_RE.search(text)
-    cleaned = QUALITY_RE.sub(" ", text)
+    season_only = None if season_episode else SEASON_ONLY_RE.search(match_text)
+    episode_only = None if season_episode else EPISODE_ONLY_RE.search(match_text)
+    year_source = match_text
+    if season_episode:
+        year_source = match_text[: season_episode.start()] + " " + match_text[season_episode.end() :]
+    year_match = YEAR_RE.search(year_source)
+    quality_match = QUALITY_RE.search(match_text)
+    cleaned = QUALITY_RE.sub(" ", match_text)
     cleaned = SEASON_EPISODE_RE.sub(" ", cleaned)
     cleaned = HEBREW_SHORT_SE_RE.sub(" ", cleaned)
     cleaned = BARE_SE_RE.sub(" ", cleaned)
